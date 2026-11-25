@@ -1,0 +1,9 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# SWI-Prolog build / quick load files
+*.qlf
