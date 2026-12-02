@@ -1,3 +1,163 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>Jogo do Milhão</title></head>
-<body><p>Jogo do Milhão: servidor Prolog no ar. Página provisória; a interface chega no Lote 3.</p></body></html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jogo do Milhão</title>
+  <link rel="stylesheet" href="/css/estilo.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <!-- Anúncios para leitor de tela (guia §9.4) -->
+  <div id="anuncio" class="so-leitor" aria-live="polite" aria-atomic="true"></div>
+
+  <main id="conteudo">
+
+    <!-- ===================== Início (guia §6.1) ===================== -->
+    <section id="tela-inicio" class="tela tela-inicio" aria-labelledby="inicio-titulo" hidden>
+      <header class="inicio-cabecalho">
+        <h1 id="inicio-titulo">Jogo do Milhão</h1>
+        <p class="subtitulo">10 perguntas · 3 pulos · Cartas · prêmio de R$ 1.000.000</p>
+      </header>
+
+      <div id="inicio-aviso" class="faixa faixa-erro" role="alert" hidden>
+        <span class="faixa-icone" aria-hidden="true">✗</span>
+        <p id="inicio-aviso-texto"></p>
+      </div>
+
+      <nav class="inicio-menu" aria-label="Menu principal">
+        <button type="button" id="btn-jogar" class="botao botao-primario botao-grande">Jogar</button>
+        <div class="botao-com-motivo">
+          <button type="button" class="botao botao-secundario" disabled
+                  aria-describedby="motivo-inspecao">Inspecionar trilha CLP(FD)</button>
+          <p id="motivo-inspecao" class="motivo">Ainda não disponível nesta versão.</p>
+        </div>
+        <div class="botao-com-motivo">
+          <button type="button" class="botao botao-secundario" disabled
+                  aria-describedby="motivo-benchmark">Benchmark: CLP(FD) × Generate-and-Test</button>
+          <p id="motivo-benchmark" class="motivo">Ainda não disponível nesta versão.</p>
+        </div>
+      </nav>
+
+      <section class="como-jogar" aria-labelledby="como-jogar-titulo">
+        <h2 id="como-jogar-titulo">Como jogar</h2>
+        <ul>
+          <li><strong>Responder:</strong> escolha 1 das 4 alternativas e confirme. Errou, o jogo acaba.</li>
+          <li><strong>Pular:</strong> 3 por partida. O solver troca a pergunta por outra do mesmo nível. Não vale na pergunta do milhão.</li>
+          <li><strong>Cartas:</strong> 1 vez por partida. Eliminam de 1 a 3 alternativas erradas.</li>
+          <li><strong>Parar:</strong> encerra a partida e você leva o valor de "Se parar".</li>
+        </ul>
+        <h3>Teclado</h3>
+        <ul class="lista-teclas">
+          <li><kbd>Tab</kbd> passa entre alternativas e botões.</li>
+          <li><kbd>Setas</kbd> mudam a alternativa escolhida.</li>
+          <li><kbd>Enter</kbd> confirma a resposta.</li>
+          <li><kbd>Esc</kbd> cancela a confirmação.</li>
+        </ul>
+      </section>
+    </section>
+
+    <!-- ===================== Carregando (guia §6.2) ===================== -->
+    <section id="tela-carregando" class="tela tela-carregando" aria-labelledby="carregando-titulo" hidden>
+      <div id="carregando-status" class="cartao carregando-cartao" aria-busy="true">
+        <h1 id="carregando-titulo" tabindex="-1">Montando a partida com o solver CLP(FD)…</h1>
+        <p id="carregando-lento" hidden>Ainda calculando. Isso não deve passar de alguns segundos.</p>
+      </div>
+      <div id="carregando-erro" class="faixa faixa-erro" role="alert" hidden>
+        <span class="faixa-icone" aria-hidden="true">✗</span>
+        <div class="faixa-corpo">
+          <p id="carregando-erro-texto"></p>
+          <div class="faixa-acoes">
+            <button type="button" id="btn-tentar" class="botao botao-primario">Tentar de novo</button>
+            <button type="button" id="btn-voltar-inicio" class="botao botao-secundario">Voltar ao início</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== Pergunta (guia §6.3 a §6.6) ===================== -->
+    <section id="tela-jogo" class="tela tela-jogo" aria-label="Partida" hidden>
+      <div class="jogo-principal">
+        <header class="jogo-cabecalho">
+          <p id="legenda-rodada" class="legenda"></p>
+        </header>
+
+        <article class="cartao cartao-pergunta">
+          <form id="form-resposta" novalidate>
+            <fieldset id="grupo-alternativas" class="grupo-alternativas">
+              <legend><h2 id="enunciado" class="enunciado" tabindex="-1"></h2></legend>
+              <p id="risco" class="risco"></p>
+              <p id="aviso-nao-cadastrada" class="aviso-banco" hidden></p>
+              <div id="alternativas" class="alternativas"></div>
+            </fieldset>
+          </form>
+
+          <div id="barra-confirmacao" class="barra-confirmacao" hidden>
+            <p id="confirmacao-texto"></p>
+            <div class="faixa-acoes">
+              <button type="button" id="btn-confirmar" class="botao botao-primario">Confirmar</button>
+              <button type="button" id="btn-mudar" class="botao botao-secundario">Mudar</button>
+            </div>
+          </div>
+
+          <div id="feedback" class="faixa" hidden>
+            <span id="feedback-icone" class="faixa-icone" aria-hidden="true"></span>
+            <div class="faixa-corpo">
+              <p id="feedback-texto"></p>
+              <div class="faixa-acoes">
+                <button type="button" id="btn-continuar" class="botao botao-primario"></button>
+              </div>
+            </div>
+          </div>
+
+          <div id="erro-jogo" class="faixa faixa-erro" role="alert" hidden>
+            <span class="faixa-icone" aria-hidden="true">✗</span>
+            <p id="erro-jogo-texto"></p>
+          </div>
+        </article>
+
+        <!-- Ajudas e Parar: visíveis, sem comportamento nesta versão -->
+        <div class="acoes-jogo">
+          <button type="button" class="botao botao-secundario" disabled
+                  aria-describedby="motivo-ajudas">Pular <span aria-hidden="true">■■■</span></button>
+          <button type="button" class="botao botao-secundario" disabled
+                  aria-describedby="motivo-ajudas">Cartas · 1 uso</button>
+          <button type="button" id="btn-parar" class="botao botao-parar" disabled
+                  aria-describedby="motivo-ajudas">Parar</button>
+          <p id="motivo-ajudas" class="motivo">Pular, Cartas e Parar ainda não estão disponíveis nesta versão.</p>
+        </div>
+      </div>
+
+      <aside class="escada" aria-labelledby="escada-titulo">
+        <h2 id="escada-titulo" class="legenda">Escada de prêmios</h2>
+        <div class="escada-compacta">
+          <p id="escada-resumo"></p>
+          <button type="button" id="btn-ver-escada" class="botao botao-secundario"
+                  aria-expanded="false" aria-controls="lista-escada">Ver escada</button>
+        </div>
+        <ol id="lista-escada" class="lista-escada" reversed></ol>
+      </aside>
+    </section>
+
+    <!-- ===================== Fim de jogo (guia §6.10) ===================== -->
+    <section id="tela-fim" class="tela tela-fim" aria-labelledby="fim-titulo" hidden>
+      <div class="cartao fim-cartao">
+        <h1 id="fim-titulo" tabindex="-1"></h1>
+        <p id="fim-valor" class="fim-valor"></p>
+        <p id="fim-resumo" class="fim-resumo"></p>
+        <p id="fim-cartas" class="fim-resumo"></p>
+        <div class="faixa-acoes fim-acoes">
+          <button type="button" id="btn-jogar-novo" class="botao botao-primario">Jogar de novo</button>
+          <div class="botao-com-motivo">
+            <button type="button" class="botao botao-secundario" disabled
+                    aria-describedby="motivo-trilha">Ver trilha desta partida</button>
+            <p id="motivo-trilha" class="motivo">A Inspeção da trilha ainda não está disponível nesta versão.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <noscript><p class="faixa faixa-erro">Esta página precisa de JavaScript ligado.</p></noscript>
+  </main>
+</body>
+</html>
