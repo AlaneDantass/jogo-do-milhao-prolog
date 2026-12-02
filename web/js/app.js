@@ -497,6 +497,9 @@ async function falhaNoJogo(erro) {
   travarAlternativas(false);
   $("erro-jogo-texto").textContent = erro.mensagem || erro.message;
   $("erro-jogo").hidden = false;
+  // O botão clicado ficou desabilitado e perdeu o foco: sem isto, o próximo
+  // Tab começaria do topo da página. Aqui o Tab segue a partir da faixa.
+  $("erro-jogo").focus();
 }
 
 // ---------- Acerto e erro (guia §6.5, §6.6) ----------

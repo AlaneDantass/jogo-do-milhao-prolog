@@ -130,11 +130,19 @@ test(r1_index) :-
 test(r1_css) :-
     requisicao(get, '/css/estilo.css', sem_corpo, 200, _, _).
 
+% ".." nao sai de web/ e responde 404 no formato da secao 2.5 (nao 500).
 test(r1_nao_sai_de_web, forall(member(C, ['/../main.pl', '/%2e%2e/main.pl',
                                           '/css/../../main.pl']))) :-
-    requisicao(get, C, sem_corpo, Status, _, Texto),
-    Status \== 200,
-    \+ sub_string(Texto, _, _, _, "module(servidor").
+    requisicao(get, C, sem_corpo, 404, Tipo, Texto),
+    once(sub_atom(Tipo, 0, _, _, 'application/json')),
+    \+ sub_string(Texto, _, _, _, "module(servidor"),
+    atom_json_dict(Texto, D, []),
+    D.erro.codigo == "arquivo_inexistente",
+    string(D.erro.mensagem).
+
+test(r1_arquivo_inexistente) :-
+    get_json('/nao-existe.txt', 404, D),
+    D.erro.codigo == "arquivo_inexistente".
 
 % R2 - saude
 test(r2_saude) :-
@@ -223,8 +231,9 @@ test(r6_pulo_recusado_200) :-
     D2.erro.codigo == "pulo_recusado_nesta_rodada".
 
 % R7 - trilha
+% Seed sem partida aberta: os testes anteriores deixam partidas em andamento.
 test(r7_trilha_por_seed) :-
-    get_json('/api/trilha?seed=3', 200, D),
+    get_json('/api/trilha?seed=9001', 200, D),
     length(D.linhas, 10),
     D.origem == "nova",
     D.verificacoes.r4_contagem_temas.ok == true.
@@ -234,6 +243,16 @@ test(r7_trilha_em_andamento_409) :-
     format(atom(C), '/api/trilha?partida_id=~w', [Id]),
     get_json(C, 409, D),
     D.erro.codigo == "partida_em_andamento".
+
+% ?seed= de uma partida em andamento revelaria as proximas perguntas.
+test(r7_trilha_seed_em_andamento_409) :-
+    nova(4242, Id, _),
+    get_json('/api/trilha?seed=4242', 409, D),
+    D.erro.codigo == "partida_em_andamento",
+    D.erro.seed == 4242,
+    post_json('/api/partida/parar', _{partida_id: Id, rodada: 1}, 200, _),
+    get_json('/api/trilha?seed=4242', 200, D2),
+    length(D2.linhas, 10).
 
 test(r7_trilha_partida_encerrada) :-
     nova(7, Id, _),
@@ -256,7 +275,7 @@ test(r8_benchmark_rodar_503) :-
 
 % R9 - UTF-8
 test(r9_utf8) :-
-    requisicao(get, '/api/trilha?seed=3', sem_corpo, 200, Tipo, Texto),
+    requisicao(get, '/api/trilha?seed=9001', sem_corpo, 200, Tipo, Texto),
     sub_atom_icasechk(Tipo, _, 'charset=utf-8'),
     atom_json_dict(Texto, D, []),
     member(L, D.linhas),
