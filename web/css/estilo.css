@@ -169,11 +169,13 @@ kbd {
   gap: var(--e8);
   align-items: start;
 }
-.jogo-principal { display: grid; gap: var(--e4); min-width: 0; }
+.jogo-principal { display: grid; gap: var(--e3); min-width: 0; }
 
 /* ---------- Cartão da pergunta (guia §7.1) ---------- */
-.cartao-pergunta { display: grid; gap: var(--e4); }
-.grupo-alternativas { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: var(--e4); }
+.cartao-pergunta { display: grid; gap: var(--e3); padding-block: var(--e4); }
+/* Na tela de jogo a margem da página cai para 16 px: a pergunta precisa caber em 1280×720. */
+main:has(> #tela-jogo:not([hidden])) { padding-block: var(--e4); }
+.grupo-alternativas { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: var(--e3); }
 .grupo-alternativas legend { padding: 0; float: left; width: 100%; }
 .grupo-alternativas legend + * { clear: both; }
 .enunciado {
@@ -224,7 +226,7 @@ kbd {
 }
 /* Selecionado */
 .alternativa:has(input:checked) { background: var(--ouro); border-width: 3px; padding: calc(var(--e2) - 1px) calc(var(--e4) - 1px) calc(var(--e2) - 1px) calc(var(--e2) - 1px); }
-.alternativa:has(input:checked) .alt-marca:empty::before { content: "● Escolhida"; }
+.alternativa:has(input:checked) .alt-marca:empty::before { content: "●" / ""; font-size: 1.25rem; }
 /* Correto / errado / desabilitado / eliminada */
 .alternativa.correta { background: var(--verde-claro); border: 3px solid var(--verde-mata); }
 .alternativa.correta .alt-marca { color: var(--verde-mata); }
@@ -249,16 +251,78 @@ kbd {
 .barra-confirmacao {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: var(--e3) var(--e6);
-  padding: var(--e3) var(--e4);
+  padding: var(--e2) var(--e4);
   border: 2px solid var(--tinta);
   border-radius: var(--raio);
   background: var(--papel);
 }
 
-/* ---------- Ações do jogo ---------- */
-.acoes-jogo { display: flex; flex-wrap: wrap; gap: var(--e3) var(--e4); align-items: center; }
-.acoes-jogo .botao-parar { margin-left: auto; }
-.acoes-jogo .motivo { flex-basis: 100%; margin-top: 0; }
+/* ---------- Ações do jogo (guia §6.7 a §6.9) ---------- */
+.acoes-jogo { display: flex; flex-wrap: wrap; gap: var(--e1) var(--e4); align-items: flex-start; }
+.ajuda { display: flex; flex-direction: column; align-items: flex-start; }
+.ajuda-parar { margin-left: auto; }
+.marcas { letter-spacing: 0.08em; margin: 0 var(--e1); }
+.motivo-acoes { flex-basis: 100%; margin-top: 0; }
+
+/* ---------- Cabeçalho do jogo e selo do banco ---------- */
+.jogo-cabecalho { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--e2) var(--e4); }
+.selo {
+  font-size: 0.875rem; font-weight: 700;
+  padding: 2px var(--e2);
+  background: var(--papel-claro);
+  border: 2px solid var(--tinta);
+  border-radius: var(--raio);
+}
+
+/* ---------- Notas da rodada (pulo, recusa, Cartas) ---------- */
+.notas { display: grid; gap: var(--e2); }
+.notas:empty { display: none; }
+.faixa-info { background: var(--papel-claro); border: 2px solid var(--tinta); border-left-width: 6px; }
+.faixa-info .faixa-icone { color: var(--tinta); }
+.notas .faixa { padding: var(--e2) var(--e3); }
+
+/* ---------- Diálogo de Parar (guia §6.9) ---------- */
+.dialogo {
+  max-width: 32rem;
+  padding: var(--e6);
+  background: var(--papel-claro);
+  color: var(--tinta);
+  border: 2px solid var(--tinta);
+  border-radius: var(--raio);
+  box-shadow: var(--carimbo);
+}
+.dialogo::backdrop { background: rgb(28 23 18 / 0.6); }
+.dialogo h2 { font-size: 1.5rem; margin-bottom: var(--e3); }
+.dialogo p { margin-bottom: var(--e6); }
+
+/* ---------- Telas largas: Inspeção e Benchmark (guia §6.11, §6.12) ---------- */
+.tela-larga { display: grid; gap: var(--e6); max-width: 960px; margin: var(--e6) auto 0; }
+.tela-cabecalho h1 { font-size: 2rem; }
+.subtitulo-secao { font-size: 1.25rem; margin: var(--e6) 0 var(--e3); }
+.tabela-rolagem { overflow-x: auto; }
+.tabela { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tabela caption { text-align: left; font-weight: 700; padding-bottom: var(--e3); }
+.tabela th, .tabela td { text-align: left; padding: var(--e2) var(--e3); border-bottom: 2px solid var(--desab-fundo); }
+.tabela thead th {
+  font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--tinta-suave); border-bottom: 2px solid var(--tinta);
+}
+.tabela tbody th { font-weight: 700; }
+.tabela .num { text-align: right; }
+.tabela .ok { color: var(--verde-mata); font-weight: 700; }
+.tabela .falha { color: var(--vermelho-urucum); font-weight: 700; }
+.tabela tr.destaque { background: var(--papel); }
+.verificacoes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e2); }
+.verificacoes li { display: flex; gap: var(--e3); align-items: baseline; }
+.verificacoes .ok { color: var(--verde-mata); font-weight: 700; }
+.verificacoes .falha { color: var(--vermelho-urucum); font-weight: 700; }
+.benchmark-cartao { display: grid; gap: var(--e4); }
+.nota-destaque { font-weight: 700; border-left: 6px solid var(--tinta); padding-left: var(--e3); }
+
+/* ---------- Interruptor de atalhos (guia §6.1, §9.2) ---------- */
+.interruptor { margin-top: var(--e4); }
+.interruptor[aria-checked="true"] #atalhos-estado::before { content: "● " / ""; }
+.interruptor[aria-checked="false"] #atalhos-estado::before { content: "○ " / ""; }
 
 /* ---------- Escada (guia §7.3) ---------- */
 .escada {
@@ -318,8 +382,9 @@ kbd {
   main { padding: var(--e4); padding-bottom: 160px; }
   .enunciado { font-size: 1.375rem; }
   .alternativas { grid-template-columns: 1fr; }
+  .ajuda-parar { margin-left: 0; }
   .acoes-jogo {
-    position: fixed; left: 0; right: 0; bottom: 0;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 1;
     background: var(--papel); border-top: 2px solid var(--tinta);
     padding: var(--e3) var(--e4);
   }
