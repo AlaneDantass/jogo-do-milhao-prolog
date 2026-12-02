@@ -92,6 +92,12 @@
 
           <div id="notas" class="notas"></div>
 
+          <!-- Antes da barra: com o foco na faixa, o Tab segue para Confirmar. -->
+          <div id="erro-jogo" class="faixa faixa-erro" role="alert" tabindex="-1" hidden>
+            <span class="faixa-icone" aria-hidden="true">✗</span>
+            <p id="erro-jogo-texto"></p>
+          </div>
+
           <div id="barra-confirmacao" class="barra-confirmacao" hidden>
             <p id="confirmacao-texto"></p>
             <div class="faixa-acoes">
@@ -108,11 +114,6 @@
                 <button type="button" id="btn-continuar" class="botao botao-primario"></button>
               </div>
             </div>
-          </div>
-
-          <div id="erro-jogo" class="faixa faixa-erro" role="alert" hidden>
-            <span class="faixa-icone" aria-hidden="true">✗</span>
-            <p id="erro-jogo-texto"></p>
           </div>
         </article>
 

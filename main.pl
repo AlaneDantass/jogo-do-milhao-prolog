@@ -36,9 +36,16 @@
 :- use_module(library(aggregate)).
 :- use_module(motor_jogo).
 
+% So sobe o servidor quando este e o arquivo executado (`swipl main.pl`).
+% Carregado por outro arquivo (ex.: `swipl tests/test_rotas.pl`), nao
+% registra o main/0, senao o processo nunca terminaria.
+:- if(( prolog_load_context(source, Este),
+        current_prolog_flag(associated_file, Executado),
+        same_file(Este, Executado) )).
 :- initialization(main, main).
+:- endif.
 
-:- dynamic partida_salva/3.          % partida_salva(Id, Estado, UltimoUso)
+:- dynamic partida_salva/3.         % partida_salva(Id, Estado, UltimoUso)
 :- dynamic benchmark_disponivel/0.
 
 % Pasta do projeto, gravada na carga deste arquivo.
@@ -131,13 +138,31 @@ detectar_benchmark :-
 :- http_handler(js(.),  arquivos_web(js),  [prefix]).
 
 % Arquivos estaticos de web/ ("/" entrega index.html; ".." nao sai de web/).
+% A biblioteca recusa ".." com permission_error (viraria 500 no formato do
+% SWI); aqui vira 404 `arquivo_inexistente` no formato da secao 2.5.
+% So erros error(_,_) sao capturados: a resposta de sucesso pode vir por
+% throw(http_reply(...)) e precisa passar.
 arquivos_web(Sub, Request) :-
     pasta_projeto(Dir),
     directory_file_path(Dir, web, Web),
     directory_file_path(Web, Sub, Pasta),
-    http_reply_from_files(Pasta, [indexes(['index.html'])], Request).
-arquivos_web(_, Request) :-
-    http_404([], Request).
+    catch(http_reply_from_files(Pasta, [indexes(['index.html'])], Request),
+          error(Formal, Contexto),
+          erro_arquivo(error(Formal, Contexto))),
+    !.
+arquivos_web(_, _) :-
+    responder_erro(erro_api(arquivo_inexistente, _{})).
+
+erro_arquivo(error(permission_error(_, _, _), _)) :- !,
+    responder_erro(erro_api(arquivo_inexistente, _{})).
+erro_arquivo(error(existence_error(_, _), _)) :- !,
+    responder_erro(erro_api(arquivo_inexistente, _{})).
+erro_arquivo(Erro) :-
+    responder_erro(Erro).
+
+responder_erro(Erro) :-
+    erro_para_resposta(Erro, Status, Corpo),
+    reply_json_dict(Corpo, [status(Status)]).
 
 % api(+Rota, +Request): toda rota da API passa por aqui e por catch/3.
 api(Rota, Request) :-
@@ -310,9 +335,17 @@ origem_trilha(_, SeedTexto, seed(Seed)) :-
         integer(Seed)
     ->  true
     ;   throw(erro_api(campo_invalido, _{campo: seed}))
-    ).
+    ),
+    with_mutex(partidas, seed_livre(Seed)).
 origem_trilha(_, _, seed(Seed)) :-
     seed_aleatoria(Seed).
+
+% Bloqueado: a mesma seed gera a mesma trilha, entao ?seed= de uma partida
+% em andamento revelaria as proximas perguntas (mesma regra do ?partida_id=).
+seed_livre(Seed) :-
+    partida_salva(_, estado(Seed, _, _, _, _, _, _, _, em_andamento), _), !,
+    throw(erro_api(partida_em_andamento, _{seed: Seed})).
+seed_livre(_).
 
 % ------------------------------------------------------------------------------
 % 5. SAIDA: estado, banco, benchmark
@@ -364,6 +397,7 @@ par_json(_-V) :- string(V).
 status_erro(json_invalido,              400).
 status_erro(campo_invalido,             400).
 status_erro(partida_inexistente,        404).
+status_erro(arquivo_inexistente,        404).
 status_erro(rodada_fora_de_ordem,       409).
 status_erro(partida_encerrada,          409).
 status_erro(pulo_proibido_rodada_10,    409).
@@ -392,6 +426,7 @@ mensagem_erro(Codigo, _, Msg) :-
 texto_erro(json_invalido,              "O corpo da requisição não é um JSON válido.").
 texto_erro(campo_invalido,             "Campo inválido ou ausente.").
 texto_erro(partida_inexistente,        "Partida não encontrada. Jogar de novo?").
+texto_erro(arquivo_inexistente,        "Arquivo não encontrado.").
 texto_erro(rodada_fora_de_ordem,       "Esta ação não é da rodada atual.").
 texto_erro(partida_encerrada,          "A partida já terminou.").
 texto_erro(pulo_proibido_rodada_10,    "Não é possível pular a pergunta do milhão.").
