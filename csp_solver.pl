@@ -100,17 +100,22 @@ gerar_partida(Seed, Lista10IDs) :-
     global_cardinality(T, [1-C1, 2-C2, 3-C3, 4-C4]),
     
     % Busca com propagacao CLP(FD) guiada pela semente (variedade entre partidas)
-    buscar_solucao(Seed, P),
+    buscar_solucao(Seed, ListaNiveis, P),
     Lista10IDs = P.
 
-% Estrategia de busca: particiona a busca nos niveis e aplica permutacao aleatoria
-% pela semente (Seed) enquanto CLP(FD) propaga todas as restricoes R1..R4 instantaneamente.
-buscar_solucao(Seed, [P1, P2, P3, P4, P5, P6, P7, P8, P9, P10]) :-
+% Estrategia de busca: particiona os IDs reais por nivel a partir de ListaNiveis
+% e aplica permutacao aleatoria pela semente (Seed) enquanto CLP(FD) propaga
+% todas as restricoes R1..R4 instantaneamente.
+buscar_solucao(Seed, ListaNiveis, [P1, P2, P3, P4, P5, P6, P7, P8, P9, P10]) :-
     set_random(seed(Seed)),
-    random_permutation([1, 2, 3, 4, 5, 6, 7], CandF),
-    random_permutation([8, 9, 10, 11, 12, 13, 14], CandM),
-    random_permutation([15, 16, 17, 18, 19, 20, 21], CandD),
-    random_permutation([22, 23, 24], CandMil),
+    findall(ID, nth1(ID, ListaNiveis, 1), IDsF),
+    findall(ID, nth1(ID, ListaNiveis, 2), IDsM),
+    findall(ID, nth1(ID, ListaNiveis, 3), IDsD),
+    findall(ID, nth1(ID, ListaNiveis, 4), IDsMil),
+    random_permutation(IDsF, CandF),
+    random_permutation(IDsM, CandM),
+    random_permutation(IDsD, CandD),
+    random_permutation(IDsMil, CandMil),
     member(P10, CandMil),
     member(P1, CandF),
     member(P2, CandF),
