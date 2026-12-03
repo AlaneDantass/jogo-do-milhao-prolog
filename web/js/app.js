@@ -255,7 +255,9 @@ function animarEntrada(e, opcoes) {
     animar("A10", { mesa: $("cartas-mesa"), cartas,
                     eliminadas: document.querySelectorAll(".alternativa.eliminada") });
   } else {
-    animar("A2", { cartao, alternativas: document.querySelectorAll("#alternativas .alternativa") });
+    // Pergunta não cadastrada não tem alternativas: sem alvo, sem A2 (B2).
+    const alternativas = document.querySelectorAll("#alternativas .alternativa");
+    if (alternativas.length > 0) animar("A2", { cartao, alternativas });
   }
 }
 
@@ -716,6 +718,9 @@ function mostrarResultado({ estado, resultado }) {
   pendente = estado;
   modoAcoes = "feedback";
   $("barra-confirmacao").hidden = true;
+  // A resposta chegou: o aviso de uma falha anterior já não vale (B1). O foco
+  // vai para "Próxima pergunta" logo abaixo, então não fica num balão escondido.
+  $("erro-jogo").hidden = true;
   atualizarAcoes();
   const acertou = resultado.tipo === "acerto";
   // As notas da rodada (pulo, recusa, Cartas) ficam até a resposta (guia §6.7).
