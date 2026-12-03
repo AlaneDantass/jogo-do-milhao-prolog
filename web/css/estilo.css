@@ -1,7 +1,7 @@
 /* ==========================================================================
    Jogo do Milhão — "Cordel de Auditório" (docs/design-guide.md)
-   Cores sólidas, sem gradiente. Fontes: Bitter / Atkinson Hyperlegible se
-   instaladas; senão Georgia e system-ui (guia §4, fallback).
+   Cores sólidas, sem gradiente. Fontes: Lilita One / Atkinson Hyperlegible,
+   servidas de /fonts/ por tokens.css (guia v2.1 §4.3).
    ========================================================================== */
 
 /* ---------- Tokens (guia §3.1, §4, §5) ---------- */
@@ -18,8 +18,8 @@
   --desab-fundo: #E6DDC8;
   --desab-texto: #6B6052;
 
-  --fonte-titulo: "Bitter", Georgia, "Times New Roman", serif;
-  --fonte-texto: "Atkinson Hyperlegible", system-ui, "Segoe UI", sans-serif;
+  /* Fontes locais de tokens.css (Lote 5). --fonte-texto vem de lá. */
+  --fonte-titulo: var(--fonte-display);
 
   --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px;
   --e6: 24px; --e8: 32px; --e12: 48px; --e16: 64px;

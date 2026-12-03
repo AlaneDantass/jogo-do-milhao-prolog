@@ -7,6 +7,7 @@
 // =============================================================================
 import * as api from "./api.js";
 import { ligarTeclado } from "./teclado.js";
+import { iniciarAnimacoes } from "./animacoes.js";
 
 const CHAVE_PARTIDA = "milhao.partida_id";
 const $ = (id) => document.getElementById(id);
@@ -730,6 +731,7 @@ function ligarEventos() {
 }
 
 // ---------- Início da página: retoma a partida guardada (F5) ----------
+iniciarAnimacoes();   // sem gsap.min.js, só não há movimento
 ligarEventos();
 const guardada = partidaGuardada();
 if (guardada) retomar(guardada);

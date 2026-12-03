@@ -45,8 +45,13 @@
 :- initialization(main, main).
 :- endif.
 
+% Fontes .woff2 (web/fonts/): o SWI 11 responde application/unknown sem isto,
+% e o navegador pode recusar a fonte (arquitetura secao 13.1).
+:- multifile mime:mime_extension/2.
+mime:mime_extension(woff2, 'font/woff2').
+
 :- dynamic partida_salva/3.         % partida_salva(Id, Estado, UltimoUso)
-:- dynamic benchmark_disponivel/0.
+:- dynamic benchmark_fonte/2.          % benchmark_fonte(real|exemplo, Modulo)
 
 % Pasta do projeto, gravada na carga deste arquivo.
 :- dynamic pasta_projeto/1.
@@ -57,6 +62,11 @@
 porta_padrao(8000).
 limite_partidas(50).
 motivo_benchmark("Benchmark ainda não conectado ao servidor").
+
+% Arquivo de exemplo do benchmark (arquitetura secao 13.5). Dinamico para o
+% teste R8b apontar para um caminho inexistente.
+:- dynamic caminho_benchmark_exemplo/1.
+caminho_benchmark_exemplo('tests/fixture_benchmark_exemplo.pl').
 
 % ------------------------------------------------------------------------------
 % 1. INICIO, OPCOES E PARADA
@@ -104,19 +114,31 @@ usar_banco_teste :-
     directory_file_path(Dir, 'tests/fixture_banco_teste.pl', Arquivo),
     load_files(Arquivo, [if(not_loaded)]).
 
-% Benchmark da Laura: so fica disponivel se benchmark.pl existir e exportar
-% executar_benchmark/1. Sem o arquivo, o servidor sobe do mesmo jeito.
+% Origem dos dados do benchmark, nesta ordem (arquitetura secao 13.5):
+%   1. benchmark.pl da Laura exporta executar_benchmark/1   -> fonte real
+%   2. senao, o arquivo de exemplo existe                    -> fonte exemplo
+%   3. nenhum dos dois                                       -> indisponivel (503)
+% O servidor sobe nos 3 casos. benchmark.pl so e lido, nunca alterado.
 detectar_benchmark :-
-    retractall(benchmark_disponivel),
-    pasta_projeto(Dir),
-    directory_file_path(Dir, 'benchmark.pl', Arquivo),
-    (   exists_file(Arquivo),
-        catch(load_files(Arquivo, [if(not_loaded)]), Erro,
-              ( print_message(warning, Erro), fail )),
-        current_predicate(benchmark:executar_benchmark/1)
-    ->  assertz(benchmark_disponivel)
+    retractall(benchmark_fonte(_, _)),
+    (   carregar_benchmark('benchmark.pl', benchmark)
+    ->  assertz(benchmark_fonte(real, benchmark))
+    ;   caminho_benchmark_exemplo(Relativo),
+        carregar_benchmark(Relativo, benchmark_exemplo)
+    ->  assertz(benchmark_fonte(exemplo, benchmark_exemplo))
     ;   true
     ).
+
+carregar_benchmark(Relativo, Modulo) :-
+    pasta_projeto(Dir),
+    directory_file_path(Dir, Relativo, Arquivo),
+    exists_file(Arquivo),
+    catch(load_files(Arquivo, [if(not_loaded)]), Erro,
+          ( print_message(warning, Erro), fail )),
+    current_predicate(Modulo:executar_benchmark/1).
+
+benchmark_disponivel :-
+    benchmark_fonte(_, _).
 
 % ------------------------------------------------------------------------------
 % 2. ROTAS
@@ -171,9 +193,11 @@ api(Rota, Request) :-
     reply_json_dict(Corpo, [status(Status)]).
 
 % --- saude e partida ----------------------------------------------------------
-rota(saude, _, 200, _{ok: true, banco: Banco, benchmark_disponivel: Bench}) :-
+rota(saude, _, 200, _{ok: true, banco: Banco, benchmark_disponivel: Bench,
+                      benchmark_fonte: Fonte}) :-
     banco_json(Banco),
-    booleano(benchmark_disponivel, Bench).
+    booleano(benchmark_disponivel, Bench),
+    fonte_benchmark(Fonte).
 
 rota(nova, Request, 201, _{estado: Estado}) :-
     ler_corpo(Request, Corpo),
@@ -210,19 +234,21 @@ rota(trilha, Request, 200, Trilha) :-
     origem_trilha(IdTexto, SeedTexto, Origem),
     inspecionar_trilha(Origem, Trilha).
 
-rota(benchmark, _, 200, _{disponivel: true, motivo: null, limite_s: Limite,
-                          linhas: []}) :-
-    benchmark_disponivel, !,
-    limite_benchmark(Limite).
-rota(benchmark, _, 200, _{disponivel: false, motivo: Motivo, limite_s: null,
-                          linhas: []}) :-
+% "fonte": "real" (benchmark.pl da Laura) ou "exemplo" (dados de exemplo,
+% nao sao medicoes). A tela usa o campo para avisar por escrito.
+rota(benchmark, _, 200, _{disponivel: true, fonte: Fonte, motivo: null,
+                          limite_s: Limite, linhas: []}) :-
+    benchmark_fonte(Fonte, Modulo), !,
+    limite_benchmark(Modulo, Limite).
+rota(benchmark, _, 200, _{disponivel: false, fonte: null, motivo: Motivo,
+                          limite_s: null, linhas: []}) :-
     motivo_benchmark(Motivo).
 
-rota(benchmark_rodar, _, 200, _{disponivel: true, limite_s: Limite,
-                                linhas: Linhas}) :-
-    benchmark_disponivel, !,
-    limite_benchmark(Limite),
-    once(benchmark:executar_benchmark(Termos)),
+rota(benchmark_rodar, _, 200, _{disponivel: true, fonte: Fonte,
+                                limite_s: Limite, linhas: Linhas}) :-
+    benchmark_fonte(Fonte, Modulo), !,
+    limite_benchmark(Modulo, Limite),
+    once(Modulo:executar_benchmark(Termos)),
     maplist(linha_benchmark, Termos, Linhas).
 rota(benchmark_rodar, _, _, _) :-
     throw(erro_api(benchmark_indisponivel, _{})).
@@ -359,10 +385,14 @@ banco_json(_{cadastradas: Cad, esperadas: Esp, modo: Modo, parcial: Parcial}) :-
     situacao_banco(Cad, Esp, Modo),
     booleano(Cad < Esp, Parcial).
 
-limite_benchmark(Limite) :-
-    current_predicate(benchmark:benchmark_limite_s/1),
-    once(benchmark:benchmark_limite_s(Limite)), !.
-limite_benchmark(null).
+limite_benchmark(Modulo, Limite) :-
+    current_predicate(Modulo:benchmark_limite_s/1),
+    once(Modulo:benchmark_limite_s(Limite)), !.
+limite_benchmark(_, null).
+
+fonte_benchmark(Fonte) :-
+    benchmark_fonte(Fonte, _), !.
+fonte_benchmark(null).
 
 linha_benchmark(linha(Cenario, Metodo, Inferencias, TempoMs, Resultado),
                 _{cenario: Cenario, metodo: Metodo, inferencias: Inferencias,

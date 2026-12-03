@@ -1,0 +1,154 @@
+/* ==========================================================================
+   tokens.css — medidas fixas do Design System "Auditório Cartoon"
+   Fonte: docs/design-guide.md v2.1, §4.1 a §4.8; arquitetura §13.2.
+   Só @font-face e variáveis. Componentes ficam em estilo.css.
+   Fontes servidas de /fonts/ (sem fonte remota). Licenças OFL na mesma pasta.
+   ========================================================================== */
+
+/* ---------- Fontes (guia §4.3) ----------
+   latin: texto em português; latin-ext: acentos fora do latim básico.
+   Lilita One só tem o peso 400 (já é gorda). A faixa 400–900 faz o
+   navegador usar o mesmo arquivo em títulos com peso alto, sem engrossar
+   a letra artificialmente. */
+@font-face {
+  font-family: "Lilita One";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("/fonts/lilita-one-latin-400.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+                 U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
+                 U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Lilita One";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("/fonts/lilita-one-latin-ext-400.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+                 U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF,
+                 U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/atkinson-hyperlegible-latin-400.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+                 U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
+                 U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/atkinson-hyperlegible-latin-700.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+                 U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
+                 U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/atkinson-hyperlegible-latin-ext-400.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+                 U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF,
+                 U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/atkinson-hyperlegible-latin-ext-700.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+                 U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF,
+                 U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* ---------- Cores (guia §4.1): 16, sólidas, sem gradiente ---------- */
+  --cor-noite: #0D1B5C;
+  --cor-azul: #1F43B8;
+  --cor-azul-vivo: #2D5BE3;
+  --cor-contorno: #0A0F2E;
+  --cor-creme: #FFFDF5;
+  --cor-ciano: #16B3D0;
+  --cor-ciano-escuro: #0B5A70;
+  --cor-amarelo: #FFD23F;
+  --cor-laranja: #FF8A1F;
+  --cor-rosa: #FF3D8B;
+  --cor-verde: #29C25A;
+  --cor-vermelho: #E8333A;
+  --cor-vermelho-escuro: #B3121D;
+  --cor-futuro: #A9C4FF;
+  --cor-desab: #3A4A80;
+  --cor-desab-texto: #C3CCEB;
+
+  /* ---------- Tipografia (guia §4.3), base 18 px ---------- */
+  --fonte-display: "Lilita One", "Trebuchet MS", system-ui, sans-serif;
+  --fonte-texto: "Atkinson Hyperlegible", "Trebuchet MS", system-ui, sans-serif;
+  --tipo-titulo: 3rem;          /* Lilita One, altura de linha 1.05 */
+  --tipo-pergunta: 1.625rem;    /* Lilita One, 1.25 */
+  --tipo-alternativa: 1.25rem;  /* Atkinson 700, 1.25 */
+  --tipo-falante: 1.125rem;     /* Lilita One, 1 */
+  --tipo-corpo: 1rem;           /* Atkinson 400/700, 1.45 */
+  --tipo-escada: 1rem;          /* Atkinson 700, algarismos tabulares, 1 */
+  --tipo-nota: 0.875rem;        /* Atkinson 400, 1.4 */
+  --linha-titulo: 1.05;
+  --linha-pergunta: 1.25;
+  --linha-alternativa: 1.25;
+  --linha-falante: 1;
+  --linha-corpo: 1.45;
+  --linha-escada: 1;
+  --linha-nota: 1.4;
+
+  /* ---------- Espaçamento (guia §4.4) ---------- */
+  --esp-1: 4px;
+  --esp-2: 8px;
+  --esp-3: 12px;
+  --esp-4: 16px;
+  --esp-5: 24px;
+  --esp-6: 32px;
+  --esp-7: 48px;
+
+  /* ---------- Raios e pontas (guia §4.5) ---------- */
+  --ponta: 26px;
+  --raio-cartao: 28px;
+  --raio-balao: 24px;
+  --raio-pilula: 999px;
+  --raio-degrau: 10px;
+
+  /* ---------- Traço e sombra (guia §4.6), sombra sempre sem desfoque ---------- */
+  --traco-largura: 4px;
+  --traco: 4px solid var(--cor-contorno);
+  --traco-fino: 3px;
+  --borda-placa: 3px solid var(--cor-ciano);
+  --sombra-dura: 6px 6px 0 var(--cor-contorno);
+  --sombra-dura-hover: 8px 8px 0 var(--cor-contorno);
+  --sombra-dura-press: 2px 2px 0 var(--cor-contorno);
+  --foco: 0 0 0 3px var(--cor-contorno), 0 0 0 7px var(--cor-amarelo);
+
+  /* ---------- Movimento (guia §4.7) ----------
+     Os eases são nomes do GSAP; animacoes.js os lê como texto. */
+  --dur-instante: 120ms;
+  --dur-rapida: 250ms;
+  --dur-media: 400ms;
+  --dur-elastica: 700ms;
+  --dur-suspense: 800ms;
+  --dur-festa: 1500ms;
+  --ease-elastico: "elastic.out(1, 0.4)";
+  --ease-salto: "back.out(1.8)";
+  --ease-saida: "power3.in";
+  --ease-suave: "power2.out";
+}
+
+/* Celular: pontas menores (guia §4.5, §10). */
+@media (max-width: 639px) {
+  :root { --ponta: 20px; }
+}
