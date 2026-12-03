@@ -7,7 +7,7 @@
 // =============================================================================
 import * as api from "./api.js";
 import { ligarTeclado } from "./teclado.js";
-import { iniciarAnimacoes } from "./animacoes.js";
+import { iniciarAnimacoes, animar, podeAnimar, parar as pararAnimacao } from "./animacoes.js";
 
 const CHAVE_PARTIDA = "milhao.partida_id";
 const $ = (id) => document.getElementById(id);
@@ -18,6 +18,7 @@ let tentarDeNovo = null;   // ação do botão "Tentar de novo"
 let relogioLento = null;
 let focarConfirmar = false; // clique ou atalho 1–4 levam o foco ao Confirmar
 let modoAcoes = "normal";  // normal | confirmando | feedback | ocupado
+let animCarregando = null; // A15 da tela "Montando a partida"
 
 const MOTIVO_PULO = {
   rodada_10: "Não é possível pular a pergunta do milhão",
@@ -43,6 +44,25 @@ function anunciar(texto) {
 
 function mostrarTela(nome) {
   document.querySelectorAll(".tela").forEach((t) => { t.hidden = t.id !== `tela-${nome}`; });
+  document.body.classList.remove("meia-luz");   // holofotes a 4% só no Fim (A13)
+}
+
+const holofotes = () => document.querySelectorAll(".palco-fundo .holofote");
+
+// Pausa de suspense sem movimento (guia §8.2, A4 reduzida): 300 ms, e
+// qualquer tecla ou clique encerra antes.
+function pausaInterrompivel(ms) {
+  return new Promise((resolver) => {
+    const fim = () => {
+      clearTimeout(relogio);
+      document.removeEventListener("keydown", fim, true);
+      document.removeEventListener("pointerdown", fim, true);
+      resolver();
+    };
+    const relogio = setTimeout(fim, ms);
+    document.addEventListener("keydown", fim, true);
+    document.addEventListener("pointerdown", fim, true);
+  });
 }
 
 function el(tag, classe, texto) {
@@ -81,6 +101,7 @@ function mostrarInicio(aviso) {
   $("inicio-aviso-texto").textContent = aviso || "";
   $("btn-jogar").focus();
   atualizarBancoInicio();
+  animar("A1", { holofotes: holofotes(), titulo: $("inicio-titulo") });
 }
 
 async function atualizarBancoInicio() {
@@ -95,20 +116,27 @@ async function atualizarBancoInicio() {
 }
 
 // ---------- Carregando ----------
+function pararCarregando() {
+  clearTimeout(relogioLento);
+  pararAnimacao(animCarregando);
+  animCarregando = null;
+}
+
 function mostrarCarregando(titulo, anuncio) {
   mostrarTela("carregando");
   $("carregando-titulo").textContent = titulo;
   $("carregando-status").setAttribute("aria-busy", "true");
   $("carregando-lento").hidden = true;
   $("carregando-erro").hidden = true;
-  clearTimeout(relogioLento);
+  pararCarregando();
   relogioLento = setTimeout(() => { $("carregando-lento").hidden = false; }, 5000);
+  animCarregando = animar("A15", { engrenagens: document.querySelectorAll("#tela-carregando .engrenagem") });
   $("carregando-titulo").focus();
   anunciar(anuncio);
 }
 
 function falhaCarregando(erro) {
-  clearTimeout(relogioLento);
+  pararCarregando();
   $("carregando-status").setAttribute("aria-busy", "false");
   $("carregando-lento").hidden = true;
   $("carregando-erro-texto").textContent = erro.mensagem || erro.message;
@@ -119,10 +147,10 @@ function falhaCarregando(erro) {
 async function jogar() {
   esquecerPartida();
   tentarDeNovo = jogar;
-  mostrarCarregando("Montando a partida com o solver CLP(FD)…", "Montando a partida.");
+  mostrarCarregando("O solver CLP(FD) está montando sua partida.", "Montando a partida.");
   try {
     const { estado } = await api.novaPartida();
-    clearTimeout(relogioLento);
+    pararCarregando();
     guardarPartida(estado.partida_id);
     desenharEstado(estado);
   } catch (erro) {
@@ -135,11 +163,11 @@ async function retomar(id) {
   mostrarCarregando("Carregando a partida…", "Carregando a partida.");
   try {
     const { estado } = await api.estado(id);
-    clearTimeout(relogioLento);
+    pararCarregando();
     desenharEstado(estado);
   } catch (erro) {
     if (erro.codigo === "partida_inexistente") {
-      clearTimeout(relogioLento);
+      pararCarregando();
       esquecerPartida();
       mostrarInicio("Partida não encontrada. Jogar de novo?");
     } else {
@@ -157,7 +185,7 @@ function desenharEstado(estado, opcoes) {
 }
 
 // opcoes: { fala: "trocou" | "recusou" | "cartas", foco: "enunciado" | "recusa" | "alternativa",
-//           anuncioAntes, anuncio }
+//           anuncioAntes, anuncio, anim: "A2" | "A8" | "A9" | "A10", antigo }
 function desenharPergunta(e, opcoes = {}) {
   mostrarTela("jogo");
   const p = e.pergunta;
@@ -175,6 +203,7 @@ function desenharPergunta(e, opcoes = {}) {
 
   const enunciado = p.cadastrada ? p.enunciado : `Pergunta ID ${p.id} não cadastrada`;
   $("enunciado").textContent = enunciado;
+  ajustarEnunciado();
   $("aviso-nao-cadastrada").hidden = p.cadastrada;
   $("aviso-nao-cadastrada").textContent = p.cadastrada ? "" :
     `A pergunta ID ${p.id} ainda não está no banco (${e.banco.cadastradas} de ${e.banco.esperadas} cadastradas). Você pode pular ou parar.`;
@@ -207,6 +236,57 @@ function desenharPergunta(e, opcoes = {}) {
     $("enunciado").focus();
     anunciar((opcoes.anuncioAntes || "") + anuncioPergunta);
   }
+  animarEntrada(e, opcoes);
+}
+
+// Animação de entrada da pergunta (guia §8.2). O estado já está no DOM.
+function animarEntrada(e, opcoes) {
+  const cartao = document.querySelector(".cartao-pergunta");
+  const tipo = opcoes.anim || "A2";
+  if (tipo === "A8") {
+    if (!animar("A8", { cartao, antigo: opcoes.antigo }) && opcoes.antigo) opcoes.antigo.remove();
+  } else if (tipo === "A9") {
+    animar("A9", { cartao });
+    animar("A16", { lampada: $("pular-marcas").children[e.pulos.restantes - 1] || null,
+                    selo: $("selo-devolvido") });
+  } else if (tipo === "A10") {
+    const cartas = [...$("cartas-mesa").querySelectorAll(".carta")];
+    cartas.forEach((c, i) => c.classList.toggle("com-x", i < e.cartas.k));
+    animar("A10", { mesa: $("cartas-mesa"), cartas,
+                    eliminadas: document.querySelectorAll(".alternativa.eliminada") });
+  } else {
+    animar("A2", { cartao, alternativas: document.querySelectorAll("#alternativas .alternativa") });
+  }
+}
+
+// Enunciado maior que o do banco atual (Lote 7): em tela larga, letra menor
+// e rolagem dentro do cartão, para a tela continuar em 1280×720 sem rolar.
+function ajustarEnunciado() {
+  const h = $("enunciado");
+  h.classList.remove("longo");
+  if (window.innerWidth < 1024) return;
+  const linha = parseFloat(getComputedStyle(h).lineHeight);
+  if (h.scrollHeight > linha * 2 + 4) h.classList.add("longo");
+}
+
+// Cópia parada do cartão, para a A8 mostrar a pergunta antiga saindo.
+function cartaoFantasma() {
+  if (!podeAnimar()) return null;
+  const c = document.querySelector(".cartao-pergunta");
+  const form = $("form-resposta");
+  const rc = c.getBoundingClientRect();
+  const rf = form.getBoundingClientRect();
+  const f = document.createElement("div");
+  f.className = "cartao-pergunta cartao-fantasma";
+  f.setAttribute("aria-hidden", "true");
+  f.inert = true;
+  f.innerHTML = c.innerHTML;
+  f.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+  f.querySelectorAll("[tabindex]").forEach((n) => n.removeAttribute("tabindex"));
+  Object.assign(f.style, { top: `${rc.top - rf.top}px`, left: `${rc.left - rf.left}px`,
+                           width: `${rc.width}px`, height: `${rc.height}px` });
+  form.append(f);
+  return f;
 }
 
 // "Rodada 4 de 10. Pergunta média sobre História, valendo R$ 10.000." (guia §6.3)
@@ -453,14 +533,18 @@ async function usarAjuda(tipo) {
 
 function aplicarAjuda({ estado, resultado }) {
   if (resultado.tipo === "pulo_aceito") {
+    const antigo = cartaoFantasma();
     desenharEstado(estado, {
+      anim: "A8",
+      antigo,
       fala: "trocou",
       anuncioAntes: `Pergunta trocada pelo solver. ${restam(resultado.pulos_restantes)}. `,
     });
   } else if (resultado.tipo === "pulo_recusado") {
-    desenharEstado(estado, { fala: "recusou", foco: "recusa" });
+    desenharEstado(estado, { fala: "recusou", foco: "recusa", anim: "A9" });
   } else if (resultado.tipo === "cartas") {
     desenharEstado(estado, {
+      anim: "A10",
       fala: "cartas",
       foco: "alternativa",
       anuncio: `${plural(resultado.eliminadas.length, "alternativa eliminada", "alternativas eliminadas")}: ` +
@@ -483,6 +567,7 @@ function abrirParar() {
   $("btn-parar-confirmar").disabled = false;
   $("dialogo-parar").showModal();
   $("btn-continuar-jogando").focus();
+  animar("A11", $("dialogo-parar"));
 }
 
 async function confirmarParar() {
@@ -526,6 +611,7 @@ function mostrarConfirmacao(indice) {
   atualizarAcoes();
   if (focarConfirmar) $("btn-confirmar").focus();
   anunciar(`Confirma a resposta ${indice}, ${texto}?`);
+  animar("A3", document.querySelector(`.alternativa[data-indice="${indice}"]`));
 }
 
 function escolherPorTecla(indice) {
@@ -572,16 +658,39 @@ async function confirmar() {
   atualizarAcoes();
   botoesConfirmacao(false);
   travarAlternativas(true);
+  // Suspense (guia §6.4, A4): o pedido sai na hora; a revelação espera o
+  // pedido e o fim da A4 (ou 300 ms com "Conferindo…" sem movimento).
+  const texto = $("confirmacao-texto");
+  const textoAntes = [...texto.childNodes];
+  texto.textContent = "Conferindo a resposta…";
+  anunciar("Conferindo a resposta.");
   try {
-    const resposta = await api.responder(atual.partida_id, atual.rodada, indice);
+    const pedido = api.responder(atual.partida_id, atual.rodada, indice);
+    const [resposta] = await Promise.all([pedido, esperarSuspense()]);
     mostrarResultado(resposta);
   } catch (erro) {
+    texto.replaceChildren(...textoAntes);
     modoAcoes = "confirmando";
     atualizarAcoes();
     await falhaNoJogo(erro);
   } finally {
     botoesConfirmacao(true);
   }
+}
+
+function esperarSuspense() {
+  const anim = animar("A4", {
+    lampadas: document.querySelectorAll(".mesa-lampadas .lampada"),
+    holofoteEsq: document.querySelector(".palco-fundo .holofote-2"),
+    holofoteDir: document.querySelector(".palco-fundo .holofote-3"),
+  });
+  if (!anim) return pausaInterrompivel(300);
+  // Rede de segurança: sem quadros (aba em segundo plano), o requestAnimationFrame
+  // para e a A4 não terminaria. Em 1 s ela vai ao fim e a resposta aparece.
+  return new Promise((resolver) => {
+    const reserva = setTimeout(() => anim.totalProgress(1), 1000);
+    anim.then(() => { clearTimeout(reserva); resolver(); });
+  });
 }
 
 async function falhaNoJogo(erro) {
@@ -658,9 +767,22 @@ function mostrarResultado({ estado, resultado }) {
     anuncio = `Errada. A resposta certa era ${resultado.correta}, ${resultado.correta_texto}. ` +
               `Você leva ${reais(resultado.valor)}.`;
   }
+  // Rabicho do balão aponta para a coluna da resposta certa (guia §7.7).
+  const rabichoX = resultado.correta % 2 === 1 ? "25%" : "75%";
+  faixa.style.setProperty("--rabicho-x", rabichoX);
   faixa.hidden = false;
   $("btn-continuar").focus();
   anunciar(anuncio);
+
+  const certa = document.querySelector(`.alternativa[data-indice="${resultado.correta}"]`);
+  if (acertou) {
+    animar("A5", { placa: certa, marca: certa && certa.querySelector(".alt-marca"), balao: faixa, rabichoX });
+    const alvo = document.querySelector("#lista-escada .degrau.atual .alvo");
+    if (alvo) animar("A6", { alvo });
+  } else {
+    animar("A7", { errada: document.querySelector(`.alternativa[data-indice="${resultado.escolhida}"]`),
+                   correta: certa });
+  }
 }
 
 function continuar() {
@@ -673,21 +795,29 @@ function mostrarFim(e) {
   const f = e.fim;
   const titulos = {
     ganhou: "Você ganhou o milhão!",
-    errou: `Fim de jogo na rodada ${f.rodada}`,
-    parou: `Você parou na rodada ${f.rodada}`,
+    errou: `Fim de jogo na rodada ${f.rodada}.`,
+    parou: `Você parou na rodada ${f.rodada}.`,
   };
-  const titulo = titulos[f.tipo] || "Fim de jogo";
+  const titulo = titulos[f.tipo] || "Fim de jogo.";
+  const tela = $("tela-fim");
+  ["ganhou", "errou", "parou"].forEach((t) => tela.classList.toggle(`fim-${t}`, f.tipo === t));
   $("fim-titulo").textContent = titulo;
   $("fim-valor").textContent = reais(f.valor);
-  $("fim-valor").classList.toggle("ouro", f.tipo === "ganhou");
-  $("fim-resumo").textContent =
-    `Acertos: ${f.acertos} de ${e.total_rodadas} · Pulos usados: ${f.pulos_usados} de ${e.pulos.total}`;
+  $("fim-acertos").textContent = `Acertos: ${f.acertos} de ${e.total_rodadas}.`;
+  $("fim-pulos").textContent = `Pulos usados: ${f.pulos_usados} de ${e.pulos.total}.`;
   const n = f.cartas.eliminadas;
   $("fim-cartas").textContent = f.cartas.usadas
-    ? `Cartas: usadas (${n} ${n === 1 ? "eliminada" : "eliminadas"})`
-    : "Cartas: não usadas";
+    ? `Cartas: usadas, ${n} ${n === 1 ? "eliminada" : "eliminadas"}.`
+    : "Cartas: não usadas.";
   $("fim-titulo").focus();
-  anunciar(`${titulo}. Você leva ${reais(f.valor)}.`);
+  anunciar(`${titulo} Você leva ${reais(f.valor)}.`);
+
+  if (f.tipo === "ganhou") {
+    animar("A12", { valor: $("fim-valor"), final: f.valor, formatar: reais, estrelas: $("estrelas") });
+  } else {
+    document.body.classList.add("meia-luz");
+    animar("A13", { holofotes: holofotes() });
+  }
 }
 
 // ---------- Inspeção da Trilha (guia §6.11) ----------
@@ -696,7 +826,7 @@ async function abrirInspecao(partidaId) {
   mostrarCarregando("Montando a trilha com o solver CLP(FD)…", "Montando a trilha.");
   try {
     const trilha = partidaId ? await api.trilhaDaPartida(partidaId) : await api.trilhaPorSeed();
-    clearTimeout(relogioLento);
+    pararCarregando();
     desenharTrilha(trilha);
   } catch (erro) {
     falhaCarregando(erro);
@@ -704,22 +834,26 @@ async function abrirInspecao(partidaId) {
 }
 
 function marcaRegra(ok, textoOk, textoFalha) {
-  return ok ? el("span", "ok", `✓ ${textoOk}`) : el("span", "falha", `✗ ${textoFalha}`);
+  return ok ? el("span", "marca-regra ok", `✓ ${textoOk}`) : el("span", "marca-regra falha", `✗ ${textoFalha}`);
 }
 
+// "Pulada: ID 5 → ID 12" (guia §6.11). Vários pulos viram uma cadeia curta,
+// para a linha caber na tabela sem quebrar em 3 linhas.
 function textoPulos(linha) {
   const aceitos = linha.pulos.filter((p) => p.resultado === "aceito");
-  const partes = aceitos.map((p, i) => {
-    const destino = i + 1 < aceitos.length ? aceitos[i + 1].id_pulado : linha.id;
-    return `ID ${p.id_pulado} pulada → ID ${destino}`;
-  });
-  linha.pulos.filter((p) => p.resultado === "recusado")
-    .forEach((p) => partes.push(`ID ${p.id_pulado}: troca recusada pelo solver`));
+  const partes = [];
+  if (aceitos.length) {
+    const cadeia = [...aceitos.map((p) => `ID ${p.id_pulado}`), `ID ${linha.id}`].join(" → ");
+    partes.push(`${aceitos.length === 1 ? "Pulada" : "Puladas"}: ${cadeia}`);
+  }
+  const recusados = linha.pulos.filter((p) => p.resultado === "recusado");
+  if (recusados.length) partes.push(`troca recusada pelo solver (ID ${recusados[0].id_pulado})`);
   return partes.join("; ");
 }
 
 function desenharTrilha(t) {
   mostrarTela("inspecao");
+  $("inspecao-aba").textContent = t.origem === "partida" ? "Trilha da partida" : "Trilha nova";
   $("inspecao-origem").textContent = t.origem === "partida"
     ? `Trilha da partida que você jogou · seed ${t.seed}`
     : `Trilha nova gerada pelo solver · seed ${t.seed}`;
@@ -754,31 +888,175 @@ function desenharTrilha(t) {
   ];
   const lista = $("inspecao-verificacoes");
   lista.innerHTML = "";
+  // Carimbo por regra (guia §6.11): "✓ Conferida" ou "✗ Não confere", nunca só cor.
   itens.forEach(([ok, texto]) => {
-    const li = el("li");
-    li.append(marcaRegra(ok, "ok", "falhou"), el("span", "", texto));
+    const li = el("li", "item-carimbo");
+    li.append(el("span", `carimbo ${ok ? "ok" : "falha"}`, ok ? "✓ Conferida" : "✗ Não confere"),
+              el("span", "carimbo-texto", texto));
     lista.append(li);
   });
   const oks = itens.filter(([ok]) => ok).length;
   $("inspecao-titulo").focus();
-  anunciar(`Inspeção da trilha, seed ${t.seed}. ${oks} de 4 verificações ok.`);
+  anunciar(`Arquivo do solver, seed ${t.seed}. ${oks} de 4 regras conferidas.`);
+  animar("A14", { carimbos: lista.querySelectorAll(".carimbo") });
 }
 
-// ---------- Benchmark (guia §6.12): desabilitado até o back-end da Laura ----------
+// ---------- Benchmark: "Oficina do benchmark" (guia §6.12) ----------
+// 4 estados: vazio, carregando, resultado, erro. Com fonte "exemplo" os dados
+// são de teste: selo fixo na tela, "(dados de teste)" na legenda e no anúncio.
+let benchmarkInfo = null;
+let benchmarkRodando = false;
+let ultimoBenchmark = null;
+let relogioBenchmark = null;
+let animBenchmark = null;
+
+const CENARIO = { partida_valida: "Partida válida", restricao_impossivel: "Restrição impossível" };
+const METODO = { clpfd: "CLP(FD)", generate_and_test: "Generate-and-Test" };
+const numero = (v) => (v === null || v === undefined ? "—" : Number(v).toLocaleString("pt-BR"));
+
+function textoResultado(r, limite) {
+  if (r === "solucao") return "✓ Solução";
+  if (r === "falha_detectada") return "⊘ Falha detectada";
+  if (r === "tempo_esgotado") return limite ? `⏱ Esgotou o limite de ${limite} s` : "⏱ Tempo esgotado";
+  return String(r);
+}
+
+function estadoBenchmark(nome) {
+  $("benchmark-vazio").hidden = nome !== "vazio";
+  $("benchmark-carregando").hidden = nome !== "carregando";
+  $("benchmark-erro").hidden = nome !== "erro";
+  const comResultado = nome === "resultado" || (nome === "erro" && ultimoBenchmark !== null);
+  $("benchmark-resultado").hidden = !comResultado;
+  $("benchmark-anterior").hidden = nome !== "erro";
+  // Com erro, o resultado anterior fica sem o balão do Solver: cabe em 720 px.
+  $("benchmark-solver").hidden = nome === "erro";
+}
+
 async function abrirBenchmark() {
   mostrarTela("benchmark");
-  $("benchmark-titulo").focus();
-  motivo($("motivo-benchmark"), "Consultando o servidor…");
-  let texto;
+  estadoBenchmark(ultimoBenchmark ? "resultado" : "vazio");
+  const botao = $("btn-rodar-benchmark");
+  let motivoTexto = "";
   try {
-    const b = await api.benchmark();
-    texto = b.disponivel ? "A execução do benchmark ainda não está ligada nesta interface."
-                         : (b.motivo || "Benchmark ainda não conectado ao servidor");
+    benchmarkInfo = await api.benchmark();
+    if (!benchmarkInfo.disponivel) motivoTexto = benchmarkInfo.motivo || "Benchmark ainda não conectado ao servidor";
   } catch (erro) {
-    texto = erro.mensagem || erro.message;
+    benchmarkInfo = null;
+    motivoTexto = erro.mensagem || erro.message;
   }
-  motivo($("motivo-benchmark"), texto);
-  anunciar(`Benchmark. ${texto}`);
+  if ($("tela-benchmark").hidden) return;
+  const teste = Boolean(benchmarkInfo && benchmarkInfo.fonte === "exemplo");
+  $("selo-teste").hidden = !teste;
+  botao.disabled = Boolean(motivoTexto);
+  motivo($("motivo-benchmark"), motivoTexto);
+  if (motivoTexto) $("benchmark-vazio-texto").textContent = "O benchmark não está disponível neste servidor.";
+  (botao.disabled ? $("benchmark-titulo") : botao).focus();
+  anunciar("Oficina do benchmark." + (teste ? " Dados de teste: não são medições reais." : "") +
+           (motivoTexto ? ` ${motivoTexto}.` : ""));
+}
+
+async function rodarBenchmark() {
+  const botao = $("btn-rodar-benchmark");
+  if (benchmarkRodando || botao.disabled) return;
+  benchmarkRodando = true;
+  // aria-disabled em vez de disabled: o foco fica onde estava (guia §6.12).
+  botao.setAttribute("aria-disabled", "true");
+  botao.textContent = "Aguarde…";
+  $("benchmark-area").setAttribute("aria-busy", "true");
+  estadoBenchmark("carregando");
+  const inicio = Date.now();
+  $("benchmark-segundos").textContent = "0";
+  relogioBenchmark = setInterval(() => {
+    $("benchmark-segundos").textContent = String(Math.floor((Date.now() - inicio) / 1000));
+  }, 1000);
+  animBenchmark = animar("A15", { engrenagens: document.querySelectorAll("#tela-benchmark .engrenagem") });
+  anunciar("Rodando o benchmark.");
+  let resposta = null;
+  let falha = null;
+  try {
+    resposta = await api.rodarBenchmark();
+  } catch (erro) {
+    falha = erro;
+  }
+  benchmarkRodando = false;
+  clearInterval(relogioBenchmark);
+  pararAnimacao(animBenchmark);
+  animBenchmark = null;
+  $("benchmark-area").setAttribute("aria-busy", "false");
+  botao.removeAttribute("aria-disabled");
+  const naTela = !$("tela-benchmark").hidden;
+
+  if (resposta) {
+    ultimoBenchmark = resposta;
+    desenharBenchmark(resposta);
+    estadoBenchmark("resultado");
+    botao.textContent = "Rodar de novo";
+    if (naTela) {
+      $("benchmark-legenda").focus();
+      anunciar(resposta.fonte === "exemplo" ? "Benchmark concluído com dados de teste." : "Benchmark concluído.");
+    }
+  } else {
+    const bruto = String(falha.mensagem || falha.message || "erro do servidor").replace(/\.$/, "");
+    const detalhe = bruto.charAt(0).toLowerCase() + bruto.slice(1);
+    $("benchmark-erro-texto").textContent =
+      `O benchmark não terminou: ${detalhe}. Confira se main.pl está rodando e tente de novo.`;
+    estadoBenchmark("erro");
+    botao.textContent = "Tentar de novo";
+    if (naTela) $("benchmark-erro").focus();
+  }
+}
+
+function desenharBenchmark(r) {
+  const teste = r.fonte === "exemplo";
+  $("selo-teste").hidden = !teste;
+  $("benchmark-legenda").textContent = `Inferências e tempo de cada método${teste ? " (dados de teste)" : ""}`;
+  const corpo = $("benchmark-linhas");
+  corpo.replaceChildren();
+  r.linhas.forEach((l) => {
+    const tr = el("tr", l.cenario === "restricao_impossivel" ? "destaque" : "");
+    const cen = el("th", "", CENARIO[l.cenario] || String(l.cenario));
+    cen.scope = "row";
+    tr.append(cen, el("td", "", METODO[l.metodo] || String(l.metodo)),
+              el("td", "num", numero(l.inferencias)), el("td", "num", numero(l.tempo_ms)),
+              el("td", `resultado-${l.resultado}`, textoResultado(l.resultado, r.limite_s)));
+    corpo.append(tr);
+  });
+
+  // Barras de inferências na partida válida (guia §6.12): CLP(FD) laranja
+  // chapado, Generate-and-Test em hachura; valor escrito ao lado.
+  const linhas = r.linhas.filter((l) => l.cenario === "partida_valida" && typeof l.inferencias === "number"
+                                         && l.inferencias > 0);
+  const caixa = $("barras-corpo");
+  caixa.replaceChildren();
+  const max = Math.max(1, ...linhas.map((l) => l.inferencias));
+  const min = Math.max(1, Math.min(...linhas.map((l) => l.inferencias)));
+  const log = linhas.length > 1 && max / min > 100;
+  $("barras-titulo").textContent = `Inferências na partida válida${log ? ", escala logarítmica" : ""}`;
+  $("barras-escala").textContent = log ? "Escala logarítmica: a diferença passa de 100 vezes." : "";
+  $("barras-escala").hidden = !log;
+  linhas.forEach((l) => {
+    const fracao = log ? Math.log10(l.inferencias + 1) / Math.log10(max + 1) : l.inferencias / max;
+    const linha = el("div", "barra-linha");
+    const trilho = el("span", "barra-trilho");
+    trilho.setAttribute("aria-hidden", "true");
+    const barra = el("span", `barra barra-${l.metodo}`);
+    barra.style.width = `${Math.max(4, Math.round(fracao * 100))}%`;
+    if (l.metodo !== "clpfd") {
+      const svg = document.createElementNS(SVG, "svg");
+      svg.setAttribute("class", "barra-padrao");
+      svg.setAttribute("focusable", "false");
+      const rect = document.createElementNS(SVG, "rect");
+      rect.setAttribute("width", "100%");
+      rect.setAttribute("height", "100%");
+      rect.setAttribute("fill", "url(#hachura-gt)");
+      svg.append(rect);
+      barra.append(svg);
+    }
+    trilho.append(barra);
+    linha.append(el("span", "barra-metodo", METODO[l.metodo] || String(l.metodo)), trilho,
+                 el("span", "barra-valor", numero(l.inferencias)));
+    caixa.append(linha);
+  });
 }
 
 // ---------- Eventos ----------
@@ -788,11 +1066,12 @@ function ligarEventos() {
   $("btn-inspecionar").addEventListener("click", () => abrirInspecao(null));
   $("btn-ver-trilha").addEventListener("click", () => abrirInspecao(atual && atual.partida_id));
   $("btn-benchmark").addEventListener("click", abrirBenchmark);
+  $("btn-rodar-benchmark").addEventListener("click", rodarBenchmark);
   $("btn-inspecao-voltar").addEventListener("click", () => mostrarInicio());
   $("btn-benchmark-voltar").addEventListener("click", () => mostrarInicio());
   $("btn-tentar").addEventListener("click", () => tentarDeNovo && tentarDeNovo());
   $("btn-voltar-inicio").addEventListener("click", () => {
-    clearTimeout(relogioLento);
+    pararCarregando();
     mostrarInicio();
   });
 
