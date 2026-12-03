@@ -156,21 +156,21 @@ function desenharEstado(estado, opcoes) {
   else mostrarFim(estado);
 }
 
-// opcoes: { notaPulo, foco: "enunciado" | "recusa" | "alternativa", anuncioAntes, anuncio }
+// opcoes: { fala: "trocou" | "recusou" | "cartas", foco: "enunciado" | "recusa" | "alternativa",
+//           anuncioAntes, anuncio }
 function desenharPergunta(e, opcoes = {}) {
   mostrarTela("jogo");
   const p = e.pergunta;
-  $("legenda-rodada").textContent =
-    `Rodada ${e.rodada} de ${e.total_rodadas} · ${e.nivel.nome} · ${e.tema.nome ?? ""}`;
+  $("legenda-rodada").textContent = falaRodada(e);
   const selo = textoBanco(e.banco, false);
   $("selo-banco").textContent = selo;
   $("selo-banco").hidden = !selo;
 
-  $("risco").innerHTML = "";
-  $("risco").append(
-    "Se acertar: ", el("strong", "", reais(e.valores.acertar)),
-    " · Se parar: ", el("strong", "", reais(e.valores.parar)),
-    " · Se errar: ", el("strong", "", reais(e.valores.errar)),
+  // Faixa de risco: 3 grupos, sem pontos médios (guia §7.3).
+  $("risco").replaceChildren(
+    grupoRisco("Se acertar", e.valores.acertar),
+    grupoRisco("Se parar", e.valores.parar),
+    grupoRisco("Se errar", e.valores.errar),
   );
 
   const enunciado = p.cadastrada ? p.enunciado : `Pergunta ID ${p.id} não cadastrada`;
@@ -183,7 +183,7 @@ function desenharPergunta(e, opcoes = {}) {
   caixa.innerHTML = "";
   p.alternativas.forEach((alt) => caixa.append(criarAlternativa(alt)));
 
-  desenharNotas(e, opcoes.notaPulo);
+  desenharFalaSolver(e, opcoes.fala);
   $("barra-confirmacao").hidden = true;
   $("feedback").hidden = true;
   $("erro-jogo").hidden = true;
@@ -193,19 +193,56 @@ function desenharPergunta(e, opcoes = {}) {
 
   const anuncioPergunta = `Rodada ${e.rodada} de ${e.total_rodadas}, nível ${e.nivel.nome}, tema ${e.tema.nome ?? ""}, ` +
                           `valendo ${reais(e.valores.acertar)}. ${enunciado}`;
+  const primeiraLivre = document.querySelector('input[name="alternativa"]:not(:disabled)');
   const foco = opcoes.foco || "enunciado";
-  if (foco === "recusa" && $("nota-recusa")) {
-    $("nota-recusa").focus();
+  if (foco === "recusa") {
+    // Guia §9.4: o foco vai para a 1ª alternativa, porque o Pular fica desabilitado.
+    (primeiraLivre || $("enunciado")).focus();
     anunciar("O solver recusou a troca: nenhuma pergunta respeita as regras desta rodada. " +
-             `Seu pulo não foi gasto. ${restam(e.pulos.restantes)}.`);
-  } else if (foco === "alternativa" && document.querySelector('input[name="alternativa"]:not(:disabled)')) {
-    document.querySelector('input[name="alternativa"]:not(:disabled)').focus();
+             `Seu pulo não foi gasto. Você continua com ${plural(e.pulos.restantes, "pulo", "pulos")}.`);
+  } else if (foco === "alternativa" && primeiraLivre) {
+    primeiraLivre.focus();
     anunciar(opcoes.anuncio || "");
   } else {
     $("enunciado").focus();
     anunciar((opcoes.anuncioAntes || "") + anuncioPergunta);
   }
 }
+
+// "Rodada 4 de 10. Pergunta média sobre História, valendo R$ 10.000." (guia §6.3)
+const NIVEL_FRASE = { "fácil": "Pergunta fácil", "médio": "Pergunta média",
+                      "difícil": "Pergunta difícil", "milhão": "Pergunta do milhão" };
+function falaRodada(e) {
+  const nome = String(e.nivel.nome || "");
+  const frase = NIVEL_FRASE[nome.toLowerCase()] || `Pergunta de nível ${nome}`;
+  const tema = e.tema.nome ? ` sobre ${e.tema.nome}` : "";
+  return `Rodada ${e.rodada} de ${e.total_rodadas}. ${frase}${tema}, valendo ${reais(e.valores.acertar)}.`;
+}
+
+function grupoRisco(rotulo, valor) {
+  const g = el("span", "risco-grupo");
+  g.append(`${rotulo} `, el("strong", "", reais(valor)));
+  return g;
+}
+
+// Namespace do SVG lido do sprite da página (sem URL escrita em web/).
+const SVG = document.querySelector("svg.sprite").namespaceURI;
+
+// Ícone do sprite (#ico-…), sempre decorativo.
+function icone(id, classe) {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("class", classe);
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const use = document.createElementNS(SVG, "use");
+  use.setAttribute("href", `#${id}`);
+  svg.append(use);
+  return svg;
+}
+
+// Faixa com pontas (guia §7.4; arquitetura §13.6): o recorte corta borda e
+// sombra, então cada uma vira uma camada com a mesma forma.
+const CAMADAS = ["c-sombra", "c-foco", "c-foco-int", "c-traco", "c-aro", "c-fundo"];
 
 function criarAlternativa(alt) {
   const rotulo = el("label", "alternativa");
@@ -214,75 +251,126 @@ function criarAlternativa(alt) {
   radio.type = "radio";
   radio.name = "alternativa";
   radio.value = alt.indice;
+
+  const camadas = el("span", "alt-camadas");
+  camadas.setAttribute("aria-hidden", "true");
+  CAMADAS.forEach((c) => camadas.append(el("span", `camada ${c}`)));
+
   const marca = el("span", "alt-marca");
+  rotulo.append(radio, camadas, el("span", "alt-num", String(alt.indice)),
+                el("span", "so-leitor", ", "), el("span", "alt-texto", alt.texto), marca);
+
   if (alt.eliminada) {
     rotulo.classList.add("eliminada", "travada");
     radio.disabled = true;
-    marca.textContent = "Eliminada";
+    // Hachura: padrão SVG chapado na camada de preenchimento.
+    const hachura = document.createElementNS(SVG, "svg");
+    hachura.setAttribute("class", "hachura");
+    hachura.setAttribute("focusable", "false");
+    const rect = document.createElementNS(SVG, "rect");
+    rect.setAttribute("width", "100%");
+    rect.setAttribute("height", "100%");
+    rect.setAttribute("fill", "url(#hachura)");
+    hachura.append(rect);
+    camadas.querySelector(".c-fundo").append(hachura);
+    // Selo oculto para o leitor: o nome acessível já diz "eliminada pelas Cartas".
+    const selo = el("span", "alt-selo");
+    selo.setAttribute("aria-hidden", "true");
+    selo.append(icone("ico-cartas-x", "selo-icone"), "Eliminada");
+    rotulo.append(el("span", "so-leitor", ", eliminada pelas Cartas"), selo);
   }
-  rotulo.append(radio, el("span", "alt-num", String(alt.indice)), el("span", "alt-texto", alt.texto), marca);
   return rotulo;
 }
 
-// Notas da rodada: derivadas do Estado (recusa e Cartas) ou do último pulo.
-function faixaInfo(id, icone, partes) {
-  const faixa = el("div", "faixa faixa-info");
-  faixa.id = id;
-  faixa.tabIndex = -1;
+// Balão do Solver CLP(FD) nesta rodada (guia §6.7, §6.8, §7.7). Fica até a
+// resposta. Se o jogador recarregar a página, a fala vem do Estado.
+function balaoSolver(tipo, id, partes) {
+  const b = el("div", `balao balao-solver balao-${tipo}`);
+  b.id = id;
+  b.tabIndex = -1;
+  b.setAttribute("role", "status");
   const p = el("p");
   partes.forEach((parte) => p.append(typeof parte === "string" ? parte : el("strong", "", parte.forte)));
-  const ic = el("span", "faixa-icone", icone);
-  ic.setAttribute("aria-hidden", "true");
-  faixa.append(ic, p);
-  return faixa;
+  const linha = el("div", "balao-linha");
+  linha.append(icone({ trocou: "ico-pular", recusou: "ico-recusa", cartas: "ico-cartas" }[tipo], "balao-icone"), p);
+  b.append(el("p", "falante", "Solver CLP(FD)"), linha);
+  return b;
 }
 
-function desenharNotas(e, notaPulo) {
+function falaDoEstado(e) {
+  if (e.pulos.bloqueio === "recusado_nesta_rodada") return "recusou";
+  if (e.cartas.rodada_uso === e.rodada && e.cartas.eliminadas.length > 0) return "cartas";
+  return null;
+}
+
+function desenharFalaSolver(e, fala) {
   const caixa = $("notas");
-  caixa.innerHTML = "";
-  if (notaPulo) {
-    caixa.append(faixaInfo("nota-pulo", "⇄",
-      ["Pergunta trocada pelo solver: mesmo nível, tema diferente da anterior e da próxima."]));
-  }
-  if (e.pulos.bloqueio === "recusado_nesta_rodada") {
-    caixa.append(faixaInfo("nota-recusa", "⊘", [
-      { forte: "O solver CLP(FD) recusou a troca." },
-      " Nenhuma pergunta do banco respeita as regras desta rodada (mesmo nível, sem repetir, " +
-      "tema diferente da anterior e da próxima, no máximo 3 por tema). Seu pulo ",
-      { forte: "não" },
-      ` foi gasto: você ainda tem ${e.pulos.restantes}.`,
+  caixa.replaceChildren();
+  caixa.hidden = false;
+  const tipo = fala || falaDoEstado(e);
+  if (tipo === "trocou") {
+    caixa.append(balaoSolver("trocou", "nota-pulo",
+      ["Troquei a pergunta: mesmo nível, tema diferente da anterior e da próxima."]));
+  } else if (tipo === "recusou") {
+    caixa.append(balaoSolver("recusou", "nota-recusa", [
+      "Recusei a troca. Nenhuma pergunta do banco respeita as regras desta rodada " +
+      "(mesmo nível, sem repetir, tema diferente da anterior e da próxima, no máximo 3 por tema). ",
+      { forte: `Seu pulo não foi gasto: você continua com ${e.pulos.restantes}.` },
     ]));
-  }
-  const c = e.cartas;
-  if (c.rodada_uso === e.rodada && c.eliminadas.length > 0) {
-    caixa.append(faixaInfo("nota-cartas", "♠", [
-      "Você tirou ", { forte: plural(c.k, "carta", "cartas") }, ": ",
-      { forte: plural(c.eliminadas.length, "alternativa errada eliminada", "alternativas erradas eliminadas") }, ".",
+  } else if (tipo === "cartas") {
+    const c = e.cartas;
+    caixa.append(balaoSolver("cartas", "nota-cartas", [
+      `Tirei ${plural(c.k, "carta", "cartas")}. ` +
+      `Eliminei ${plural(c.eliminadas.length, "alternativa errada", "alternativas erradas")}: ` +
+      `${listaHumana(c.eliminadas)}.`,
     ]));
   }
 }
 
-function desenharEscada(e) {
+// Escada (guia §7.5): alvo no degrau atual, ✓ nos conquistados, ✗ no perdido.
+function alvoSvg() {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("class", "alvo");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  [[10.5, "#E8333A"], [6.5, "#FFFDF5"], [3, "#E8333A"]].forEach(([r, cor], i) => {
+    const c = document.createElementNS(SVG, "circle");
+    c.setAttribute("cx", "12");
+    c.setAttribute("cy", "12");
+    c.setAttribute("r", String(r));
+    c.setAttribute("fill", cor);
+    if (i === 0) { c.setAttribute("stroke", "#0A0F2E"); c.setAttribute("stroke-width", "2"); }
+    svg.append(c);
+  });
+  return svg;
+}
+
+function desenharEscada(e, { perdido = false } = {}) {
   const lista = $("lista-escada");
   lista.innerHTML = "";
   [...e.escada].sort((a, b) => b.rodada - a.rodada).forEach((d) => {
-    const li = el("li", `degrau ${d.situacao}`);
-    if (d.rodada === e.total_rodadas) li.classList.add("degrau-milhao");
-    const inicio = d.situacao === "concluida" ? "✓" : d.situacao === "atual" ? "▶" : "";
-    li.append(
-      el("span", "degrau-marca", inicio),
-      el("span", "degrau-num", String(d.rodada)),
-      el("span", "degrau-valor", reais(d.acertar)),
-      el("span", "degrau-marca", d.situacao === "atual" ? "◀" : ""),
-    );
-    li.querySelectorAll(".degrau-marca").forEach((m) => m.setAttribute("aria-hidden", "true"));
-    if (d.situacao === "concluida") li.append(el("span", "so-leitor", ", concluída"));
+    const situacao = perdido && d.situacao === "atual" ? "perdida" : d.situacao;
+    const li = el("li", `degrau ${situacao}`);
+    if (d.rodada === e.total_rodadas) {
+      li.classList.add("degrau-milhao");
+      const rotulo = el("span", "rotulo-milhao", "Milhão");
+      rotulo.setAttribute("aria-hidden", "true");
+      li.append(rotulo);
+    }
+    const marca = el("span", "degrau-marca");
+    marca.setAttribute("aria-hidden", "true");
+    if (situacao === "concluida") marca.textContent = "✓";
+    else if (situacao === "perdida") marca.textContent = "✗";
+    else if (situacao === "atual") marca.append(alvoSvg());
+    li.append(marca, el("span", "degrau-num", String(d.rodada)), el("span", "degrau-valor", reais(d.acertar)));
+    if (situacao === "concluida") li.append(el("span", "so-leitor", ", conquistado"));
+    if (situacao === "perdida") li.append(el("span", "so-leitor", ", não alcançado"));
     if (d.situacao === "atual") li.setAttribute("aria-current", "step");
-    if (d.rodada === e.total_rodadas) li.prepend(el("span", "rotulo-milhao", "Milhão"));
     lista.append(li);
   });
   const degrau = e.escada.find((d) => d.rodada === e.rodada);
-  $("escada-resumo").textContent = `Rodada ${e.rodada}/${e.total_rodadas} · ${reais(degrau.acertar)}`;
+  $("escada-resumo").textContent = `Rodada ${e.rodada} de ${e.total_rodadas}, ${reais(degrau.acertar)}`;
 }
 
 // ---------- Ajudas e Parar: estado dos botões (guia §6.7 a §6.9, §7.4) ----------
@@ -295,13 +383,16 @@ function atualizarAcoes() {
   const bParar = $("btn-parar");
 
   $("pular-rotulo").textContent = "Pular";
-  $("pular-marcas").textContent = "■".repeat(p.restantes) + "□".repeat(p.total - p.restantes);
+  // Lâmpadas do contador (guia §7.6): acesa = pulo disponível.
+  $("pular-marcas").replaceChildren(...Array.from({ length: p.total }, (_, i) =>
+    el("span", `lampada-pulo ${i < p.restantes ? "acesa" : "apagada"}`)));
   $("pular-contagem").textContent = plural(p.restantes, "restante", "restantes");
   bPular.setAttribute("aria-label", `Pular pergunta, ${p.restantes} de ${p.total} restantes`);
-  bCartas.textContent = c.usos_restantes > 0 ? "Cartas · 1 uso" : "Cartas usadas";
+  $("cartas-rotulo").textContent = c.usos_restantes > 0 ? "Cartas · 1 uso" : "Cartas usadas";
   bCartas.setAttribute("aria-label",
-    c.usos_restantes > 0 ? "Usar as Cartas, 1 uso disponível na partida" : "Cartas usadas");
-  bParar.textContent = e.valores.parar > 0 ? `Parar com ${reais(e.valores.parar)}` : "Parar sem prêmio";
+    c.usos_restantes > 0 ? "Usar as Cartas, 1 uso na partida" : "Cartas usadas");
+  $("parar-rotulo").textContent =
+    e.valores.parar > 0 ? `Parar com ${reais(e.valores.parar)}` : "Parar sem prêmio";
 
   let podePular = p.permitido;
   let podeCartas = c.permitido;
@@ -328,9 +419,12 @@ function atualizarAcoes() {
   motivo($("motivo-pular"), motivoPular);
   motivo($("motivo-cartas"), motivoCartas);
   motivo($("motivo-acoes"), motivoGeral);
-  // Com a barra Confirmar/Mudar aberta, Pular e Cartas já estão bloqueados:
-  // a linha de ajudas sai da tela para a pergunta caber em 1280×720.
-  document.querySelector(".acoes-jogo").hidden = !$("barra-confirmacao").hidden;
+  // Selo "Pulo devolvido" (guia §6.7): até o fim da rodada.
+  const devolvido = p.bloqueio === "recusado_nesta_rodada" && modoAcoes !== "feedback";
+  $("selo-devolvido").hidden = !devolvido;
+  // aria-describedby lê até elemento escondido: o selo só entra quando aparece.
+  bPular.setAttribute("aria-describedby",
+    `${devolvido ? "selo-devolvido " : ""}motivo-pular motivo-acoes`);
 }
 
 async function usarAjuda(tipo) {
@@ -343,7 +437,7 @@ async function usarAjuda(tipo) {
     $("pular-rotulo").textContent = "Aguarde…";
     botao.setAttribute("aria-label", "Aguarde");
   } else {
-    botao.textContent = "Aguarde…";
+    $("cartas-rotulo").textContent = "Aguarde…";
     botao.setAttribute("aria-label", "Aguarde");
   }
   try {
@@ -360,13 +454,14 @@ async function usarAjuda(tipo) {
 function aplicarAjuda({ estado, resultado }) {
   if (resultado.tipo === "pulo_aceito") {
     desenharEstado(estado, {
-      notaPulo: true,
-      anuncioAntes: `Pergunta trocada. ${restam(resultado.pulos_restantes)}. `,
+      fala: "trocou",
+      anuncioAntes: `Pergunta trocada pelo solver. ${restam(resultado.pulos_restantes)}. `,
     });
   } else if (resultado.tipo === "pulo_recusado") {
-    desenharEstado(estado, { foco: "recusa" });
+    desenharEstado(estado, { fala: "recusou", foco: "recusa" });
   } else if (resultado.tipo === "cartas") {
     desenharEstado(estado, {
+      fala: "cartas",
       foco: "alternativa",
       anuncio: `${plural(resultado.eliminadas.length, "alternativa eliminada", "alternativas eliminadas")}: ` +
                `${listaHumana(resultado.eliminadas)}.`,
@@ -421,13 +516,16 @@ function mostrarConfirmacao(indice) {
   const texto = textoAlternativa(indice);
   const p = $("confirmacao-texto");
   p.innerHTML = "";
-  p.append("Confirmar a resposta ", el("strong", "", `${indice} — ${texto}`), "?");
+  p.append("Confirma a resposta ", el("strong", "", `${indice}, ${texto}`), "?");
+  // Rabicho aponta para a coluna da alternativa escolhida (guia §7.7).
+  $("barra-confirmacao").style.setProperty("--rabicho-x", indice % 2 === 1 ? "25%" : "75%");
   $("barra-confirmacao").hidden = false;
+  $("notas").hidden = true;      // um balão por vez no espaço reservado
   $("erro-jogo").hidden = true;
   modoAcoes = "confirmando";
   atualizarAcoes();
   if (focarConfirmar) $("btn-confirmar").focus();
-  anunciar(`Confirmar a resposta ${indice}, ${texto}?`);
+  anunciar(`Confirma a resposta ${indice}, ${texto}?`);
 }
 
 function escolherPorTecla(indice) {
@@ -444,6 +542,7 @@ function mudar() {
   if (modoAcoes !== "confirmando") return;
   const indice = escolhida();
   $("barra-confirmacao").hidden = true;
+  $("notas").hidden = false;
   document.querySelectorAll('input[name="alternativa"]').forEach((r) => { r.checked = false; });
   modoAcoes = "normal";
   atualizarAcoes();
@@ -534,22 +633,28 @@ function mostrarResultado({ estado, resultado }) {
   const faixa = $("feedback");
   const texto = $("feedback-texto");
   texto.innerHTML = "";
-  faixa.classList.toggle("faixa-acerto", acertou);
-  faixa.classList.toggle("faixa-erro", !acertou);
-  $("feedback-icone").textContent = acertou ? "✓" : "✗";
+  faixa.classList.toggle("balao-acerto", acertou);
+  faixa.classList.toggle("balao-erro", !acertou);
+  $("feedback-icone").querySelector("use").setAttribute("href", acertou ? "#ico-ok" : "#ico-erro");
   let anuncio;
   if (acertou) {
     const ganhou = estado.status === "ganhou";
     texto.append(el("strong", "", "Correta!"),
       ganhou ? ` Você ganhou ${reais(resultado.valor)}.` : ` Você agora tem ${reais(resultado.valor)}.`);
-    $("btn-continuar").textContent = ganhou ? "Ver resultado" : "Próxima pergunta";
+    if (ganhou) $("btn-continuar").textContent = "Ver resultado";
+    else {
+      const seta = el("span", "", " ▶");
+      seta.setAttribute("aria-hidden", "true");
+      $("btn-continuar").replaceChildren("Próxima pergunta", seta);
+    }
     anuncio = ganhou ? `Correta! Você ganhou ${reais(resultado.valor)}.`
                      : `Correta! Você agora tem ${reais(resultado.valor)}.`;
     desenharEscada(estado);
   } else {
     texto.append(el("strong", "", "Não foi dessa vez."),
-      ` A resposta certa era ${resultado.correta} — ${resultado.correta_texto}. Você leva ${reais(resultado.valor)}.`);
+      ` A resposta certa era ${resultado.correta}, ${resultado.correta_texto}. Você leva ${reais(resultado.valor)}.`);
     $("btn-continuar").textContent = "Ver resultado";
+    desenharEscada(atual, { perdido: true });
     anuncio = `Errada. A resposta certa era ${resultado.correta}, ${resultado.correta_texto}. ` +
               `Você leva ${reais(resultado.valor)}.`;
   }
