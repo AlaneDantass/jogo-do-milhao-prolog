@@ -72,7 +72,7 @@
 }
 
 :root {
-  /* ---------- Cores (guia §4.1): 16, sólidas, sem gradiente ---------- */
+  /* ---------- Cores (guia §4.1): 16 + 1 da §7.4, sólidas, sem gradiente ---------- */
   --cor-noite: #0D1B5C;
   --cor-azul: #1F43B8;
   --cor-azul-vivo: #2D5BE3;
@@ -89,6 +89,7 @@
   --cor-futuro: #A9C4FF;
   --cor-desab: #3A4A80;
   --cor-desab-texto: #C3CCEB;
+  --cor-desab-hachura: #2B3766;  /* só na Eliminada: listra escura da hachura (guia §7.4) */
 
   /* ---------- Tipografia (guia §4.3), base 18 px ---------- */
   --fonte-display: "Lilita One", "Trebuchet MS", system-ui, sans-serif;
