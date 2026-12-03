@@ -553,6 +553,9 @@ main:has(> #tela-jogo:not([hidden])) { max-width: none; padding: 0; }
   text-decoration: none;
 }
 .selo-icone { width: 18px; height: 18px; flex: none; }
+/* Traço dos ícones ico-pular e ico-devolvido (currentColor): mesma cor de sempre;
+   no forced-colors o navegador troca este color pela cor do sistema (B3). */
+.botao-icone, .selo-icone, .balao-icone { color: var(--cor-contorno); }
 
 /* ---------- Balões (guia §7.7, tipo 2) — espaço sempre reservado ---------- */
 .area-balao {
@@ -761,6 +764,9 @@ main:has(> #tela-jogo:not([hidden])) { max-width: none; padding: 0; }
   .lampada-pulo { forced-color-adjust: none; border-color: CanvasText; }
   .lampada-pulo.acesa { background: CanvasText; }
   .lampada-pulo.apagada { background: Canvas; }
+  /* <svg> preserva o color do autor (preserve-parent-color): herdar faz o traço
+     currentColor seguir a cor do sistema do botão, do selo ou do balão (B3). */
+  .botao-icone, .selo-icone, .balao-icone { color: inherit; }
   .alternativa { border: 3px solid CanvasText; }
   .alternativa:has(input:checked), .alternativa.correta, .alternativa.errada { border: 6px double CanvasText; }
   .alternativa:has(input:focus-visible) { outline: 3px solid Highlight; outline-offset: 3px; }
