@@ -5,6 +5,9 @@
 // =============================================================================
 
 const TEMPO_LIMITE_MS = 10000;
+// O benchmark real leva até ~30 s (4 cenários, limite de 10 s por execução):
+// limite próprio, só nesta rota (arquitetura §2.4.8).
+const TEMPO_LIMITE_BENCHMARK_MS = 90000;
 
 export const MENSAGEM_SEM_SERVIDOR =
   "Não consegui falar com o servidor Prolog. Confira se main.pl está rodando e tente de novo.";
@@ -18,9 +21,9 @@ export class ErroApi extends Error {
   }
 }
 
-async function chamar(metodo, caminho, corpo) {
+async function chamar(metodo, caminho, corpo, limiteMs = TEMPO_LIMITE_MS) {
   const controle = new AbortController();
-  const relogio = setTimeout(() => controle.abort(), TEMPO_LIMITE_MS);
+  const relogio = setTimeout(() => controle.abort(), limiteMs);
   let resposta;
   try {
     resposta = await fetch(caminho, {
@@ -71,4 +74,5 @@ export const trilhaDaPartida = (partidaId) =>
 export const trilhaPorSeed = (seed) =>
   chamar("GET", seed === undefined ? "/api/trilha" : `/api/trilha?seed=${encodeURIComponent(seed)}`);
 export const benchmark = () => chamar("GET", "/api/benchmark");
-export const rodarBenchmark = () => chamar("POST", "/api/benchmark/rodar", {});
+export const rodarBenchmark = () =>
+  chamar("POST", "/api/benchmark/rodar", {}, TEMPO_LIMITE_BENCHMARK_MS);
