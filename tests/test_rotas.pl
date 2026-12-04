@@ -1,7 +1,8 @@
 % ==============================================================================
 % tests/test_rotas.pl - Testes plunit das rotas HTTP (Papel B)
 % Casos R1 a R10 de docs/arquitetura.md, secao 8.2, e R8a, R8b, R11 e R12
-% da secao 13.11 (revisao 2).
+% da secao 13.11 (revisao 2). R8c, R8d (secao 2.4.10, revisao 3) e R8e
+% cobrem o benchmark real (~60 s, porque rodam o benchmark 2 vezes).
 % Sobe o servidor numa porta livre, com o banco de teste, e derruba no fim.
 % Rodar na raiz do projeto:
 %   swipl -g "[tests/test_rotas], run_tests, halt." -t "halt(1)"
@@ -17,6 +18,7 @@
 :- use_module('../main').
 :- use_module('../motor_jogo').
 :- use_module('../banco_perguntas').
+:- use_module(fixture_benchmark_exemplo, []).   % R8e
 
 :- dynamic porta_teste/1.
 
@@ -264,26 +266,99 @@ test(r7_trilha_partida_encerrada) :-
     D.origem == "partida",
     D.seed == 7.
 
-% R8a - sem benchmark.pl da Laura: dados de exemplo, marcados como tal.
+% R8a - sem benchmark.pl: dados de exemplo, marcados como tal.
 sem_benchmark_real :-
     \+ exists_file('benchmark.pl').
+
+com_benchmark_real :-
+    exists_file('benchmark.pl').
+
+% Formato de uma linha da secao 2.4.7 (linha/6 + espaco_busca).
+linha_json_ok(L) :-
+    memberchk(L.cenario, ["partida_valida", "restricao_impossivel"]),
+    memberchk(L.metodo, ["clpfd", "generate_and_test"]),
+    integer(L.rodadas_livres),
+    L.espaco_busca =:= 24 ^ L.rodadas_livres,
+    integer(L.inferencias),
+    number(L.tempo_ms),
+    memberchk(L.resultado, ["solucao", "falha_detectada", "tempo_esgotado"]).
+
+ordem_8_linhas(Linhas) :-
+    findall(C-M-F, ( member(L, Linhas),
+                     C = L.cenario, M = L.metodo, F = L.rodadas_livres ), Ordem),
+    Ordem == [ "partida_valida"-"clpfd"-4,
+               "partida_valida"-"generate_and_test"-4,
+               "partida_valida"-"clpfd"-10,
+               "partida_valida"-"generate_and_test"-10,
+               "restricao_impossivel"-"clpfd"-4,
+               "restricao_impossivel"-"generate_and_test"-4,
+               "restricao_impossivel"-"clpfd"-10,
+               "restricao_impossivel"-"generate_and_test"-10 ].
 
 test(r8a_benchmark_exemplo, [condition(sem_benchmark_real)]) :-
     get_json('/api/benchmark', 200, D),
     D.disponivel == true,
     D.fonte == "exemplo",
-    D.limite_s == 60,
+    D.limite_s == 10,
     D.linhas == [],
     post_json('/api/benchmark/rodar', _{}, 200, R),
     R.fonte == "exemplo",
-    length(R.linhas, 4),
-    R.linhas = [L1|_],
-    L1.cenario == "partida_valida",
-    L1.metodo == "clpfd",
-    L1.inferencias == 12345,
-    last(R.linhas, L4),
-    L4.resultado == "tempo_esgotado",
-    L4.inferencias == null.
+    length(R.linhas, 8),
+    maplist(linha_json_ok, R.linhas),
+    ordem_8_linhas(R.linhas),
+    R.referencia.seed == 1,
+    length(R.referencia.trilha, 10).
+
+% R8c - com benchmark.pl: medicao real, 8 linhas no formato da secao 2.4.7.
+% Roda o benchmark de verdade: ~30 s.
+test(r8c_benchmark_real, [condition(com_benchmark_real)]) :-
+    get_json('/api/benchmark', 200, D),
+    D.disponivel == true,
+    D.fonte == "real",
+    D.limite_s == 10,
+    post_json('/api/benchmark/rodar', _{}, 200, R),
+    R.fonte == "real",
+    R.limite_s == 10,
+    length(R.linhas, 8),
+    maplist(linha_json_ok, R.linhas),
+    ordem_8_linhas(R.linhas),
+    R.referencia.seed == 1,
+    length(R.referencia.trilha, 10),
+    forall(member(L, R.linhas),
+           ( L.metodo == "clpfd" -> L.resultado \== "tempo_esgotado" ; true )).
+
+% R8d - dois POST ao mesmo tempo: um 200 e um 409 benchmark_em_execucao.
+% Outros ~30 s (o primeiro roda ate o fim).
+rodar_benchmark_em_thread(Pai) :-
+    post_json('/api/benchmark/rodar', _{}, Status, Corpo),
+    thread_send_message(Pai, benchmark_resposta(Status, Corpo)).
+
+test(r8d_benchmark_um_por_vez, [condition(com_benchmark_real)]) :-
+    thread_self(Eu),
+    thread_create(rodar_benchmark_em_thread(Eu), Id, []),
+    sleep(2),
+    post_json('/api/benchmark/rodar', _{}, 409, E),
+    E.erro.codigo == "benchmark_em_execucao",
+    string(E.erro.mensagem),
+    thread_get_message(benchmark_resposta(Status, Corpo)),
+    thread_join(Id, _),
+    Status == 200,
+    length(Corpo.linhas, 8).
+
+% R8e - o arquivo de exemplo segue o mesmo formato (linha/6 + referencia),
+% mesmo quando benchmark.pl existe e o servidor nao usa o exemplo.
+test(r8e_exemplo_formato_novo) :-
+    benchmark_exemplo:executar_benchmark(Termos),
+    maplist(servidor:linha_benchmark, Termos, Dicts),
+    % Ida e volta por JSON: os atomos viram strings, como na resposta HTTP.
+    with_output_to(string(Texto), json_write_dict(current_output, Dicts)),
+    atom_json_dict(Texto, Linhas, []),
+    length(Linhas, 8),
+    maplist(linha_json_ok, Linhas),
+    ordem_8_linhas(Linhas),
+    servidor:referencia_benchmark(benchmark_exemplo, Ref),
+    Ref.seed == 1,
+    length(Ref.trilha, 10).
 
 % R8b - sem benchmark.pl e sem exemplo: volta ao 503 da v1.
 apontar_exemplo_inexistente :-
