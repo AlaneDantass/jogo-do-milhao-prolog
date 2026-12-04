@@ -7,3 +7,6 @@ Thumbs.db
 
 # SWI-Prolog build / quick load files
 *.qlf
+
+# Rascunho local de perguntas (nao enviar para o GitHub)
+minhas_perguntas/
