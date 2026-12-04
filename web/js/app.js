@@ -1011,6 +1011,25 @@ async function rodarBenchmark() {
   }
 }
 
+// Tamanho da instância no rótulo do cenário (§2.4.8): F rodadas livres de 10.
+function tamanhoInstancia(f) {
+  if (typeof f !== "number") return "";
+  return f >= 10 ? " · jogo inteiro" : ` · ${f} de 10 rodadas`;
+}
+
+// Linhas de partida válida do maior F em que CLP(FD) e Generate-and-Test
+// deram "solucao". Nenhum F assim → lista vazia (o gráfico some).
+function linhasDoGrafico(todas) {
+  const validas = todas.filter((l) => l.cenario === "partida_valida" && l.resultado === "solucao"
+                                      && typeof l.inferencias === "number" && l.inferencias > 0);
+  const tamanhos = [...new Set(validas.map((l) => l.rodadas_livres))]
+    .filter((f) => ["clpfd", "generate_and_test"].every((m) =>
+      validas.some((l) => l.metodo === m && l.rodadas_livres === f)));
+  if (tamanhos.length === 0) return [];
+  const f = Math.max(...tamanhos.map((t) => (typeof t === "number" ? t : -1)));
+  return validas.filter((l) => l.rodadas_livres === f || (f === -1 && l.rodadas_livres === undefined));
+}
+
 function desenharBenchmark(r) {
   const teste = r.fonte === "exemplo";
   $("selo-teste").hidden = !teste;
@@ -1019,24 +1038,36 @@ function desenharBenchmark(r) {
   corpo.replaceChildren();
   r.linhas.forEach((l) => {
     const tr = el("tr", l.cenario === "restricao_impossivel" ? "destaque" : "");
-    const cen = el("th", "", CENARIO[l.cenario] || String(l.cenario));
+    const cen = el("th", "", (CENARIO[l.cenario] || String(l.cenario)) + tamanhoInstancia(l.rodadas_livres));
     cen.scope = "row";
+    // Cortada pelo limite: os números são até o corte, não o total (§2.4.8).
+    const ate = l.resultado === "tempo_esgotado" ? "≥ " : "";
     tr.append(cen, el("td", "", METODO[l.metodo] || String(l.metodo)),
-              el("td", "num", numero(l.inferencias)), el("td", "num", numero(l.tempo_ms)),
+              el("td", "num", ate + numero(l.inferencias)), el("td", "num", ate + numero(l.tempo_ms)),
               el("td", `resultado-${l.resultado}`, textoResultado(l.resultado, r.limite_s)));
     corpo.append(tr);
   });
 
   // Barras de inferências na partida válida (guia §6.12): CLP(FD) laranja
   // chapado, Generate-and-Test em hachura; valor escrito ao lado.
-  const linhas = r.linhas.filter((l) => l.cenario === "partida_valida" && typeof l.inferencias === "number"
-                                         && l.inferencias > 0);
+  // Só o maior tamanho em que os 2 métodos deram solução (§2.4.8): uma linha
+  // cortada pelo limite pareceria um resultado completo.
+  const linhas = linhasDoGrafico(r.linhas);
   const caixa = $("barras-corpo");
   caixa.replaceChildren();
+  caixa.hidden = linhas.length === 0;
+  if (linhas.length === 0) {
+    $("barras-titulo").textContent = "Inferências na partida válida";
+    $("barras-escala").textContent =
+      "Sem gráfico: em nenhum tamanho de instância os dois métodos chegaram a uma solução dentro do limite.";
+    $("barras-escala").hidden = false;
+    return;
+  }
   const max = Math.max(1, ...linhas.map((l) => l.inferencias));
   const min = Math.max(1, Math.min(...linhas.map((l) => l.inferencias)));
   const log = linhas.length > 1 && max / min > 100;
-  $("barras-titulo").textContent = `Inferências na partida válida${log ? ", escala logarítmica" : ""}`;
+  $("barras-titulo").textContent = "Inferências na partida válida" +
+    tamanhoInstancia(linhas[0].rodadas_livres) + (log ? ", escala logarítmica" : "");
   $("barras-escala").textContent = log ? "Escala logarítmica: a diferença passa de 100 vezes." : "";
   $("barras-escala").hidden = !log;
   linhas.forEach((l) => {
