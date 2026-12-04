@@ -1003,8 +1003,10 @@ async function rodarBenchmark() {
   } else {
     const bruto = String(falha.mensagem || falha.message || "erro do servidor").replace(/\.$/, "");
     const detalhe = bruto.charAt(0).toLowerCase() + bruto.slice(1);
-    $("benchmark-erro-texto").textContent =
-      `O benchmark não terminou: ${detalhe}. Confira se main.pl está rodando e tente de novo.`;
+    // Sem conexão (servidor fora do ar ou pendurado): MENSAGEM_SEM_SERVIDOR já
+    // traz "Confira se main.pl está rodando e tente de novo" (D1).
+    const conselho = falha.codigo === "sem_conexao" ? "" : " Confira se main.pl está rodando e tente de novo.";
+    $("benchmark-erro-texto").textContent = `O benchmark não terminou: ${detalhe}.${conselho}`;
     estadoBenchmark("erro");
     botao.textContent = "Tentar de novo";
     if (naTela) $("benchmark-erro").focus();
@@ -1041,7 +1043,8 @@ function desenharBenchmark(r) {
     const cen = el("th", "", (CENARIO[l.cenario] || String(l.cenario)) + tamanhoInstancia(l.rodadas_livres));
     cen.scope = "row";
     // Cortada pelo limite: os números são até o corte, não o total (§2.4.8).
-    const ate = l.resultado === "tempo_esgotado" ? "≥ " : "";
+    // Espaço que não quebra: "≥" nunca fica numa linha e o número na outra (D2).
+    const ate = l.resultado === "tempo_esgotado" ? "≥ " : "";
     tr.append(cen, el("td", "", METODO[l.metodo] || String(l.metodo)),
               el("td", "num", ate + numero(l.inferencias)), el("td", "num", ate + numero(l.tempo_ms)),
               el("td", `resultado-${l.resultado}`, textoResultado(l.resultado, r.limite_s)));

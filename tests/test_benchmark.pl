@@ -40,11 +40,14 @@ b1_referencia :-
     length(T, 10),
     trilha_valida(partida_valida, T).
 
-% B2: com F = 3, os dois metodos acham exatamente o mesmo conjunto de trilhas.
+% B2: com F = 3 e F = 4, os dois metodos acham exatamente o mesmo conjunto de
+% trilhas. F = 4 e o tamanho medido na tabela; nele as 4 regras fazem
+% diferenca nos 2 bancos (no banco de teste, com F = 3, tirar a R1 nao muda
+% o conjunto, achado do QA).
 % Partida valida: conjunto nao vazio, e cada trilha passa nas regras R1-R4.
-b2_mesmo_problema(partida_valida) :-
+b2_mesmo_problema(partida_valida, F) :-
     trilha_referencia(Ref),
-    Cenario = cenario(partida_valida, 3),
+    Cenario = cenario(partida_valida, F),
     solucoes(clpfd, Cenario, Ref, SolCLP),
     solucoes(generate_and_test, Cenario, Ref, SolGT),
     SolCLP == SolGT,
@@ -52,9 +55,9 @@ b2_mesmo_problema(partida_valida) :-
     memberchk(Ref, SolCLP),
     forall(member(T, SolCLP), trilha_valida(partida_valida, T)).
 % Restricao impossivel: os dois conjuntos sao vazios.
-b2_mesmo_problema(restricao_impossivel) :-
+b2_mesmo_problema(restricao_impossivel, F) :-
     trilha_referencia(Ref),
-    Cenario = cenario(restricao_impossivel, 3),
+    Cenario = cenario(restricao_impossivel, F),
     solucoes(clpfd, Cenario, Ref, SolCLP),
     solucoes(generate_and_test, Cenario, Ref, SolGT),
     SolCLP == [],
@@ -76,8 +79,9 @@ b3_falha_sem_busca :-
 test(b1_referencia) :-
     b1_referencia.
 
-test(b2_mesmo_problema, forall(member(Tipo, [partida_valida, restricao_impossivel]))) :-
-    b2_mesmo_problema(Tipo).
+test(b2_mesmo_problema, forall(( member(Tipo, [partida_valida, restricao_impossivel]),
+                                  member(F, [3, 4]) ))) :-
+    b2_mesmo_problema(Tipo, F).
 
 test(b3_falha_sem_busca) :-
     b3_falha_sem_busca.
@@ -122,8 +126,9 @@ test(b4_execucao_completa) :-
 test(b1_referencia) :-
     b1_referencia.
 
-test(b2_mesmo_problema, forall(member(Tipo, [partida_valida, restricao_impossivel]))) :-
-    b2_mesmo_problema(Tipo).
+test(b2_mesmo_problema, forall(( member(Tipo, [partida_valida, restricao_impossivel]),
+                                  member(F, [3, 4]) ))) :-
+    b2_mesmo_problema(Tipo, F).
 
 test(b3_falha_sem_busca) :-
     b3_falha_sem_busca.
