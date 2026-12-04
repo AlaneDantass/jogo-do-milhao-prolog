@@ -115,7 +115,7 @@ usar_banco_teste :-
     load_files(Arquivo, [if(not_loaded)]).
 
 % Origem dos dados do benchmark, nesta ordem (arquitetura secao 13.5):
-%   1. benchmark.pl da Laura exporta executar_benchmark/1   -> fonte real
+%   1. benchmark.pl exporta executar_benchmark/1            -> fonte real
 %   2. senao, o arquivo de exemplo existe                    -> fonte exemplo
 %   3. nenhum dos dois                                       -> indisponivel (503)
 % O servidor sobe nos 3 casos. benchmark.pl so e lido, nunca alterado.
@@ -234,7 +234,7 @@ rota(trilha, Request, 200, Trilha) :-
     origem_trilha(IdTexto, SeedTexto, Origem),
     inspecionar_trilha(Origem, Trilha).
 
-% "fonte": "real" (benchmark.pl da Laura) ou "exemplo" (dados de exemplo,
+% "fonte": "real" (benchmark.pl) ou "exemplo" (dados de exemplo,
 % nao sao medicoes). A tela usa o campo para avisar por escrito.
 rota(benchmark, _, 200, _{disponivel: true, fonte: Fonte, motivo: null,
                           limite_s: Limite, linhas: []}) :-
@@ -244,14 +244,24 @@ rota(benchmark, _, 200, _{disponivel: false, fonte: null, motivo: Motivo,
                           limite_s: null, linhas: []}) :-
     motivo_benchmark(Motivo).
 
-rota(benchmark_rodar, _, 200, _{disponivel: true, fonte: Fonte,
-                                limite_s: Limite, linhas: Linhas}) :-
+% Um benchmark por vez (arquitetura secao 2.4.8): dois ao mesmo tempo
+% falseariam os tempos. O segundo pedido recebe 409 na hora, sem esperar.
+rota(benchmark_rodar, _, 200, Corpo) :-
     benchmark_fonte(Fonte, Modulo), !,
-    limite_benchmark(Modulo, Limite),
-    once(Modulo:executar_benchmark(Termos)),
-    maplist(linha_benchmark, Termos, Linhas).
+    (   mutex_trylock(benchmark)
+    ->  call_cleanup(rodar_benchmark(Fonte, Modulo, Corpo),
+                     mutex_unlock(benchmark))
+    ;   throw(erro_api(benchmark_em_execucao, _{}))
+    ).
 rota(benchmark_rodar, _, _, _) :-
     throw(erro_api(benchmark_indisponivel, _{})).
+
+rodar_benchmark(Fonte, Modulo, _{disponivel: true, fonte: Fonte, limite_s: Limite,
+                                  referencia: Referencia, linhas: Linhas}) :-
+    limite_benchmark(Modulo, Limite),
+    once(Modulo:executar_benchmark(Termos)),
+    maplist(linha_benchmark, Termos, Linhas),
+    referencia_benchmark(Modulo, Referencia).
 
 % ------------------------------------------------------------------------------
 % 3. TABELA DE PARTIDAS (memoria, mutex `partidas`, limite de 50)
@@ -394,9 +404,19 @@ fonte_benchmark(Fonte) :-
     benchmark_fonte(Fonte, _), !.
 fonte_benchmark(null).
 
-linha_benchmark(linha(Cenario, Metodo, Inferencias, TempoMs, Resultado),
-                _{cenario: Cenario, metodo: Metodo, inferencias: Inferencias,
-                  tempo_ms: TempoMs, resultado: Resultado}).
+% linha/6 da secao 2.4.5. espaco_busca = 24^F, os candidatos que o
+% Generate-and-Test precisa gerar (cabe no inteiro seguro do JavaScript).
+linha_benchmark(linha(Cenario, Metodo, RodadasLivres, Inferencias, TempoMs, Resultado),
+                _{cenario: Cenario, metodo: Metodo, rodadas_livres: RodadasLivres,
+                  espaco_busca: Espaco, inferencias: Inferencias,
+                  tempo_ms: TempoMs, resultado: Resultado}) :-
+    Espaco is 24 ^ RodadasLivres.
+
+% Trilha de referencia (seed fixa 1) que fixou as primeiras rodadas.
+referencia_benchmark(Modulo, _{seed: 1, trilha: Trilha}) :-
+    current_predicate(Modulo:trilha_referencia/1),
+    once(Modulo:trilha_referencia(Trilha)), !.
+referencia_benchmark(_, _{seed: 1, trilha: null}).
 
 booleano(Objetivo, true) :- call(Objetivo), !.
 booleano(_, false).
@@ -408,6 +428,9 @@ erro_para_resposta(milhao_erro(Codigo, Detalhes), Status, Corpo) :- !,
     corpo_erro(Codigo, Detalhes, Status, Corpo).
 erro_para_resposta(erro_api(Codigo, Detalhes), Status, Corpo) :- !,
     corpo_erro(Codigo, Detalhes, Status, Corpo).
+% benchmark.pl: gerar_partida(1, _) falhou, nao ha trilha de referencia.
+erro_para_resposta(benchmark_erro(sem_referencia), Status, Corpo) :- !,
+    corpo_erro(solver_sem_solucao, _{}, Status, Corpo).
 erro_para_resposta(Erro, 500, Corpo) :-
     print_message(error, Erro),
     corpo_erro(erro_interno, _{}, _, Corpo).
@@ -437,6 +460,7 @@ status_erro(cartas_ja_usadas,           409).
 status_erro(alternativa_eliminada,      409).
 status_erro(pergunta_nao_cadastrada,    409).
 status_erro(partida_em_andamento,       409).
+status_erro(benchmark_em_execucao,      409).
 status_erro(solver_sem_solucao,         503).
 status_erro(solver_tempo_esgotado,      503).
 status_erro(benchmark_indisponivel,     503).
@@ -469,4 +493,5 @@ texto_erro(partida_em_andamento,       "A trilha só aparece depois que a partid
 texto_erro(solver_sem_solucao,         "O solver não encontrou uma partida válida.").
 texto_erro(solver_tempo_esgotado,      "O solver passou do limite de tempo.").
 texto_erro(benchmark_indisponivel,     "Benchmark ainda não conectado ao servidor").
+texto_erro(benchmark_em_execucao,      "Já existe um benchmark rodando. Espere ele terminar.").
 texto_erro(erro_interno,               "Erro interno do servidor. Detalhe no terminal.").
