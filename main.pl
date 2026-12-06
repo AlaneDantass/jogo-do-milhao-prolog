@@ -4,7 +4,7 @@
 % ==============================================================================
 % Decisao de arquitetura (docs/arquitetura.md, secao 1.2): main.pl e um
 % servidor HTTP do SWI-Prolog, nao o menu de terminal do PLANEJAMENTO.md.
-% As 3 opcoes do menu viram rotas: Jogar, Inspecionar Trilha e Benchmark.
+% As opcoes do menu viram rotas: Jogar e Inspecionar Trilha.
 %
 % Este arquivo so traduz JSON <-> termos Prolog. As regras do jogo ficam em
 % motor_jogo.pl, que nao conhece HTTP.
@@ -46,12 +46,11 @@
 :- endif.
 
 % Fontes .woff2 (web/fonts/): o SWI 11 responde application/unknown sem isto,
-% e o navegador pode recusar a fonte (arquitetura secao 13.1).
+% e o navegador pode recusar a fonte.
 :- multifile mime:mime_extension/2.
 mime:mime_extension(woff2, 'font/woff2').
 
 :- dynamic partida_salva/3.         % partida_salva(Id, Estado, UltimoUso)
-:- dynamic benchmark_fonte/2.          % benchmark_fonte(real|exemplo, Modulo)
 
 % Pasta do projeto, gravada na carga deste arquivo.
 :- dynamic pasta_projeto/1.
@@ -61,12 +60,6 @@ mime:mime_extension(woff2, 'font/woff2').
 
 porta_padrao(8000).
 limite_partidas(50).
-motivo_benchmark("Benchmark ainda não conectado ao servidor").
-
-% Arquivo de exemplo do benchmark (arquitetura secao 13.5). Dinamico para o
-% teste R8b apontar para um caminho inexistente.
-:- dynamic caminho_benchmark_exemplo/1.
-caminho_benchmark_exemplo('tests/fixture_benchmark_exemplo.pl').
 
 % ------------------------------------------------------------------------------
 % 1. INICIO, OPCOES E PARADA
@@ -96,7 +89,6 @@ porta_das_opcoes(_, Porta) :-
 % iniciar_servidor(?Porta, -PortaUsada): so em localhost. Porta livre -> o
 % sistema escolhe (usado nos testes).
 iniciar_servidor(Porta, Porta) :-
-    detectar_benchmark,
     http_server(http_dispatch, [port(localhost:Porta)]).
 
 parar_servidor(Porta) :-
@@ -114,32 +106,6 @@ usar_banco_teste :-
     directory_file_path(Dir, 'tests/fixture_banco_teste.pl', Arquivo),
     load_files(Arquivo, [if(not_loaded)]).
 
-% Origem dos dados do benchmark, nesta ordem (arquitetura secao 13.5):
-%   1. benchmark.pl da Laura exporta executar_benchmark/1   -> fonte real
-%   2. senao, o arquivo de exemplo existe                    -> fonte exemplo
-%   3. nenhum dos dois                                       -> indisponivel (503)
-% O servidor sobe nos 3 casos. benchmark.pl so e lido, nunca alterado.
-detectar_benchmark :-
-    retractall(benchmark_fonte(_, _)),
-    (   carregar_benchmark('benchmark.pl', benchmark)
-    ->  assertz(benchmark_fonte(real, benchmark))
-    ;   caminho_benchmark_exemplo(Relativo),
-        carregar_benchmark(Relativo, benchmark_exemplo)
-    ->  assertz(benchmark_fonte(exemplo, benchmark_exemplo))
-    ;   true
-    ).
-
-carregar_benchmark(Relativo, Modulo) :-
-    pasta_projeto(Dir),
-    directory_file_path(Dir, Relativo, Arquivo),
-    exists_file(Arquivo),
-    catch(load_files(Arquivo, [if(not_loaded)]), Erro,
-          ( print_message(warning, Erro), fail )),
-    current_predicate(Modulo:executar_benchmark/1).
-
-benchmark_disponivel :-
-    benchmark_fonte(_, _).
-
 % ------------------------------------------------------------------------------
 % 2. ROTAS
 % ------------------------------------------------------------------------------
@@ -151,8 +117,6 @@ benchmark_disponivel :-
 :- http_handler(root(api/partida/cartas),    api(cartas),    [method(post)]).
 :- http_handler(root(api/partida/parar),     api(parar),     [method(post)]).
 :- http_handler(root(api/trilha),            api(trilha),    [method(get)]).
-:- http_handler(root(api/benchmark),         api(benchmark), [method(get)]).
-:- http_handler(root(api/benchmark/rodar),   api(benchmark_rodar), [method(post)]).
 :- http_handler(root(.),   arquivos_web('.'), [prefix]).
 % A biblioteca do SWI ja registra css(.) e js(.) para arquivos dela.
 % Registrar a mesma chave substitui o handler: /css/ e /js/ vem de web/.
@@ -193,11 +157,8 @@ api(Rota, Request) :-
     reply_json_dict(Corpo, [status(Status)]).
 
 % --- saude e partida ----------------------------------------------------------
-rota(saude, _, 200, _{ok: true, banco: Banco, benchmark_disponivel: Bench,
-                      benchmark_fonte: Fonte}) :-
-    banco_json(Banco),
-    booleano(benchmark_disponivel, Bench),
-    fonte_benchmark(Fonte).
+rota(saude, _, 200, _{ok: true, banco: Banco}) :-
+    banco_json(Banco).
 
 rota(nova, Request, 201, _{estado: Estado}) :-
     ler_corpo(Request, Corpo),
@@ -227,31 +188,12 @@ rota(parar, Request, 200, Corpo) :-
     ler_corpo(Request, Dados),
     acao_na_partida(Dados, parar, Corpo).
 
-% --- trilha e benchmark ---------------------------------------------------------
+% --- trilha ---------------------------------------------------------
 rota(trilha, Request, 200, Trilha) :-
     http_parameters(Request, [ partida_id(IdTexto, [optional(true)]),
                                seed(SeedTexto, [optional(true)]) ]),
     origem_trilha(IdTexto, SeedTexto, Origem),
     inspecionar_trilha(Origem, Trilha).
-
-% "fonte": "real" (benchmark.pl da Laura) ou "exemplo" (dados de exemplo,
-% nao sao medicoes). A tela usa o campo para avisar por escrito.
-rota(benchmark, _, 200, _{disponivel: true, fonte: Fonte, motivo: null,
-                          limite_s: Limite, linhas: []}) :-
-    benchmark_fonte(Fonte, Modulo), !,
-    limite_benchmark(Modulo, Limite).
-rota(benchmark, _, 200, _{disponivel: false, fonte: null, motivo: Motivo,
-                          limite_s: null, linhas: []}) :-
-    motivo_benchmark(Motivo).
-
-rota(benchmark_rodar, _, 200, _{disponivel: true, fonte: Fonte,
-                                limite_s: Limite, linhas: Linhas}) :-
-    benchmark_fonte(Fonte, Modulo), !,
-    limite_benchmark(Modulo, Limite),
-    once(Modulo:executar_benchmark(Termos)),
-    maplist(linha_benchmark, Termos, Linhas).
-rota(benchmark_rodar, _, _, _) :-
-    throw(erro_api(benchmark_indisponivel, _{})).
 
 % ------------------------------------------------------------------------------
 % 3. TABELA DE PARTIDAS (memoria, mutex `partidas`, limite de 50)
@@ -374,7 +316,7 @@ seed_livre(Seed) :-
 seed_livre(_).
 
 % ------------------------------------------------------------------------------
-% 5. SAIDA: estado, banco, benchmark
+% 5. SAIDA: estado, banco
 % ------------------------------------------------------------------------------
 estado_json(Id, E, Estado) :-
     estado_publico(E, Estado0),
@@ -384,19 +326,6 @@ estado_json(Id, E, Estado) :-
 banco_json(_{cadastradas: Cad, esperadas: Esp, modo: Modo, parcial: Parcial}) :-
     situacao_banco(Cad, Esp, Modo),
     booleano(Cad < Esp, Parcial).
-
-limite_benchmark(Modulo, Limite) :-
-    current_predicate(Modulo:benchmark_limite_s/1),
-    once(Modulo:benchmark_limite_s(Limite)), !.
-limite_benchmark(_, null).
-
-fonte_benchmark(Fonte) :-
-    benchmark_fonte(Fonte, _), !.
-fonte_benchmark(null).
-
-linha_benchmark(linha(Cenario, Metodo, Inferencias, TempoMs, Resultado),
-                _{cenario: Cenario, metodo: Metodo, inferencias: Inferencias,
-                  tempo_ms: TempoMs, resultado: Resultado}).
 
 booleano(Objetivo, true) :- call(Objetivo), !.
 booleano(_, false).
@@ -439,7 +368,6 @@ status_erro(pergunta_nao_cadastrada,    409).
 status_erro(partida_em_andamento,       409).
 status_erro(solver_sem_solucao,         503).
 status_erro(solver_tempo_esgotado,      503).
-status_erro(benchmark_indisponivel,     503).
 status_erro(erro_interno,               500).
 
 mensagem_erro(rodada_fora_de_ordem, D, Msg) :-
@@ -468,5 +396,4 @@ texto_erro(pergunta_nao_cadastrada,    "Esta pergunta ainda não está no banco.
 texto_erro(partida_em_andamento,       "A trilha só aparece depois que a partida termina.").
 texto_erro(solver_sem_solucao,         "O solver não encontrou uma partida válida.").
 texto_erro(solver_tempo_esgotado,      "O solver passou do limite de tempo.").
-texto_erro(benchmark_indisponivel,     "Benchmark ainda não conectado ao servidor").
 texto_erro(erro_interno,               "Erro interno do servidor. Detalhe no terminal.").

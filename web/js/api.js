@@ -70,5 +70,3 @@ export const trilhaDaPartida = (partidaId) =>
   chamar("GET", `/api/trilha?partida_id=${encodeURIComponent(partidaId)}`);
 export const trilhaPorSeed = (seed) =>
   chamar("GET", seed === undefined ? "/api/trilha" : `/api/trilha?seed=${encodeURIComponent(seed)}`);
-export const benchmark = () => chamar("GET", "/api/benchmark");
-export const rodarBenchmark = () => chamar("POST", "/api/benchmark/rodar", {});
