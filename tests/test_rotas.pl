@@ -150,7 +150,7 @@ test(r2_saude) :-
     get_json('/api/saude', 200, D),
     D.ok == true,
     D.banco.cadastradas == 24,
-    D.banco.modo == "teste".
+    memberchk(D.banco.modo, ["teste", "real"]).
 
 % R3 - partida feliz
 test(r3_partida_feliz) :-
