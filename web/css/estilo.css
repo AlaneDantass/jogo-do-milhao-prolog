@@ -1,0 +1,699 @@
+/* ==========================================================================
+   Jogo do Milhão — Design System "Auditório Cartoon" (guia v2.1).
+   Todas as telas no palco azul-noite. Cores sólidas, sem gradiente, sombra
+   dura sem desfoque. Só var(--…) de tokens.css. Fontes locais (tokens.css).
+   ========================================================================== */
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html { font-size: 112.5%; } /* 18 px */
+body {
+  margin: 0;
+  overflow-x: clip;                     /* A8 tira o cartão da tela sem criar rolagem */
+  background: var(--cor-noite);
+  color: var(--cor-creme);
+  font: 400 var(--tipo-corpo)/var(--linha-corpo) var(--fonte-texto);
+}
+h1, h2, h3 { margin: 0; font-family: var(--fonte-display); font-weight: 700; line-height: 1.15; }
+p { margin: 0; }
+
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--esp-4) var(--esp-5);
+}
+
+.so-leitor {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---------- Foco visível único (guia §9.3) ---------- */
+:focus-visible {
+  outline: 3px solid transparent;       /* aparece no modo forced-colors */
+  outline-offset: 2px;
+  box-shadow: var(--foco);
+}
+:is(h1, h2, caption):focus-visible { border-radius: var(--esp-1); }
+
+/* Durante uma animação do GSAP o CSS não pode ter transição de transform. */
+.em-animacao { transition: none !important; }
+
+/* ---------- Palco de fundo, um só para todas as telas (guia §7.1) ---------- */
+.palco-fundo {
+  position: fixed; inset: 0;
+  width: 100%; height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Sprite de ícones: fora do fluxo (um svg inline criaria uma linha de texto). */
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* ---------- Pílula do falante (guia §7.7) ---------- */
+.falante {
+  flex: none;
+  align-self: flex-start;
+  display: inline-block;
+  padding: var(--esp-1) var(--esp-3);
+  background: var(--cor-contorno);
+  color: var(--cor-amarelo);
+  border-radius: var(--raio-pilula);
+  font: 700 var(--tipo-falante)/var(--linha-falante) var(--fonte-display);
+  white-space: nowrap;
+}
+
+.motivo {
+  margin: 0;
+  max-width: 22em;
+  color: var(--cor-creme);
+  font: 400 var(--tipo-nota)/var(--linha-nota) var(--fonte-texto);
+}
+.botao-com-motivo { display: flex; flex-direction: column; align-items: flex-start; gap: var(--esp-1); }
+
+kbd {
+  padding: 0 var(--esp-1);
+  background: var(--cor-creme);
+  color: var(--cor-contorno);
+  border: 2px solid var(--cor-contorno);
+  border-radius: var(--esp-1);
+  font: 700 var(--tipo-nota)/1.3 var(--fonte-texto);
+}
+
+/* ---------- Cartão azul das telas (guia §7.3) ---------- */
+.cartao-palco {
+  padding: var(--esp-5);
+  background: var(--cor-azul);
+  color: var(--cor-creme);
+  border: var(--traco);
+  border-radius: var(--raio-cartao);
+  box-shadow: inset 0 0 0 3px var(--cor-ciano), var(--sombra-dura);
+}
+
+/* ---------- Telas fora do jogo: cabeçalho e ações ---------- */
+.tela-palco { display: grid; gap: var(--esp-4); align-content: start; }
+.tela-cabecalho h1 {
+  color: var(--cor-creme);
+  font-size: 2.25rem;
+  text-shadow: 3px 3px 0 var(--cor-contorno);
+}
+.subtitulo { margin-top: var(--esp-1); color: var(--cor-futuro); font-weight: 700; }
+.acoes-tela { display: flex; flex-wrap: wrap; gap: var(--esp-4); align-items: flex-start; }
+
+/* ---------- Início (guia §6.1) ---------- */
+.tela-inicio {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--esp-5);
+}
+.inicio-principal { isolation: isolate; display: grid; gap: var(--esp-5); justify-items: center; align-content: start; }
+.marquise {
+  position: relative;
+  display: grid; place-items: center;
+  width: min(560px, 100%);
+  aspect-ratio: 640 / 168;
+  background: var(--cor-azul);
+  border: var(--traco);
+  border-radius: var(--raio-cartao);
+  box-shadow: inset 0 0 0 3px var(--cor-ciano), var(--sombra-dura);
+}
+.marquise-estrela {                    /* atrás da placa: z-index negativo dentro de .inicio-principal */
+  position: absolute; left: 50%; top: calc(50% + 50px);
+  width: 440px; height: 440px;
+  transform: translate(-50%, -50%);
+  z-index: -1;
+  pointer-events: none;
+}
+.marquise-titulo {
+  position: relative;
+  font-family: "Lilita One", var(--fonte-display);
+  font-weight: 400;
+  color: var(--cor-amarelo);
+  font-size: 4rem;
+  line-height: var(--linha-titulo);
+  text-align: center;
+  text-shadow: 4px 4px 0 var(--cor-contorno);
+}
+.inicio-menu { display: grid; gap: var(--esp-4); justify-items: stretch; width: min(26rem, 100%); }
+.inicio-menu .botao-palco, .inicio-rodape .botao-palco { min-height: 56px; }
+.botao-grande-palco { min-height: 56px; }
+.inicio-rodape { display: grid; gap: var(--esp-4); align-content: start; justify-items: stretch; width: min(26rem, 100%); }
+.inicio-principal .balao { justify-self: stretch; }
+
+/* ---------- Montando a partida (guia §6.2) ---------- */
+.tela-carregando { max-width: 760px; margin: 10vh auto 0; }
+.carregando-cartao { display: grid; gap: var(--esp-3); justify-items: center; text-align: center; }
+.carregando-cartao h1 { font-size: 1.625rem; }
+.engrenagens { width: 200px; height: 90px; flex: none; }
+
+/* ---------- Fim de jogo (guia §6.10) ---------- */
+.tela-fim { position: relative; max-width: 760px; margin: 6vh auto 0; }
+.fim-cartao { display: grid; gap: var(--esp-4); justify-items: center; text-align: center; padding: var(--esp-6); }
+.fim-cartao .falante { align-self: center; }
+.fim-cartao h1 { font-size: 2.5rem; text-shadow: 3px 3px 0 var(--cor-contorno); }
+.fim-placa {
+  display: inline-flex; flex-direction: column; align-items: center;
+  padding: var(--esp-3) var(--esp-6);
+  background: var(--cor-creme);
+  color: var(--cor-contorno);
+  border: var(--traco);
+  border-radius: 18px;
+  box-shadow: var(--sombra-dura);
+}
+.fim-ganhou .fim-placa { background: var(--cor-amarelo); }
+.fim-rotulo { font: 700 var(--tipo-nota)/var(--linha-nota) var(--fonte-texto); }
+.fim-valor { font: 700 2.75rem/1.1 var(--fonte-display); font-variant-numeric: tabular-nums; }
+.fim-resumo {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: var(--esp-1) var(--esp-5);
+  margin: 0; padding: 0; list-style: none;
+  font-weight: 700;
+}
+.fim-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--esp-4); margin-top: var(--esp-2); }
+/* Enfeite da tela inicial: 3 estrelas por lado, do maior para o menor. */
+.estrelas-lado {
+  position: fixed; top: 18vh; z-index: 0; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: var(--esp-5);
+}
+.estrelas-esq { left: 2vw; }
+.estrelas-dir { right: 2vw; }
+.estrela-lateral:nth-child(1) { width: 72px; height: 72px; }
+.estrela-lateral:nth-child(2) { width: 52px; height: 52px; }
+.estrela-lateral:nth-child(3) { width: 34px; height: 34px; }
+/* Arco de círculo aberto para baixo: a 1ª estrela fica perto do título e as
+   outras se afastam para fora, cada vez mais abaixo (queda maior a cada passo). */
+.estrelas-lado { gap: 0; }
+.estrela-lateral:nth-child(2) { margin-top: 40px; }
+.estrela-lateral:nth-child(3) { margin-top: 40px; }
+.estrelas-esq .estrela-lateral:nth-child(1) { transform: translateX(66px); }
+.estrelas-esq .estrela-lateral:nth-child(2) { transform: translateX(8px); }
+.estrelas-esq .estrela-lateral:nth-child(3) { transform: translateX(-12px); }
+.estrelas-dir .estrela-lateral:nth-child(1) { transform: translateX(-66px); }
+.estrelas-dir .estrela-lateral:nth-child(2) { transform: translateX(-8px); }
+.estrelas-dir .estrela-lateral:nth-child(3) { transform: translateX(12px); }
+@media (max-width: 799px) { .estrelas-lado { display: none; } }
+.estrelas { position: absolute; left: 50%; top: 45%; width: 0; height: 0; pointer-events: none; z-index: 3; }
+.estrela { position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; }
+
+/* ---------- Inspeção: "Arquivo do solver" (guia §6.11) ---------- */
+/* Voltar no alto, ao lado do título: a pasta ganha a altura toda. */
+.tela-inspecao { grid-template-columns: minmax(0, 1fr) auto; gap: var(--esp-3); }
+.tela-inspecao .pasta { grid-column: 1 / -1; }
+.acoes-topo { align-self: center; }
+.pasta {
+  position: relative;
+  margin-top: 34px;                     /* altura da aba */
+  padding: var(--esp-4);
+  background: var(--cor-creme);
+  color: var(--cor-contorno);
+  border: var(--traco);
+  border-radius: 0 var(--raio-cartao) var(--raio-cartao) var(--raio-cartao);
+  box-shadow: var(--sombra-dura);
+}
+.pasta-aba {
+  position: absolute; left: calc(-1 * var(--traco-largura)); top: -38px;
+  height: 38px;                         /* 4 px a mais: cobre o traço da pasta */
+  padding: 6px var(--esp-5) 0;
+  background: var(--cor-creme);
+  border: var(--traco);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  font: 700 var(--tipo-falante)/1.2 var(--fonte-display);
+}
+.pasta-corpo { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: var(--esp-5); align-items: start; }
+/* Rede de segurança do 1280×720: se uma trilha tiver linhas muito longas,
+   a tabela rola por dentro e a página não. */
+@media (min-width: 1024px) {
+  .tela-inspecao .tabela-rolagem { max-height: calc(100vh - 195px); overflow-y: auto; }
+}
+.carimbos-titulo { margin-bottom: var(--esp-3); font-size: 1.25rem; }
+.lista-carimbos { display: grid; gap: var(--esp-3); margin: 0; padding: 0; list-style: none; }
+.item-carimbo { display: grid; gap: var(--esp-1); justify-items: start; }
+.carimbo {
+  display: inline-block;
+  padding: 2px var(--esp-3);
+  border: 3px solid var(--cor-contorno);
+  border-radius: var(--esp-2);
+  box-shadow: 3px 3px 0 var(--cor-contorno);
+  font: 700 var(--tipo-falante)/1.2 var(--fonte-display);
+  transform: rotate(-3deg);             /* estado final da A14 */
+}
+.carimbo.ok { background: var(--cor-verde); color: var(--cor-contorno); }
+.carimbo.falha { background: var(--cor-vermelho-escuro); color: var(--cor-creme); }
+.carimbo-texto { font: 400 var(--tipo-nota)/1.35 var(--fonte-texto); }
+
+/* ---------- Tabelas em fundo creme (Inspeção) ---------- */
+.tabela-rolagem { overflow-x: auto; border-radius: var(--esp-2); }
+.tabela { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: var(--tipo-nota); }
+.tabela caption { padding: 0 0 var(--esp-2); text-align: left; font-weight: 700; font-size: var(--tipo-corpo); }
+.tabela th, .tabela td { padding: 3px var(--esp-2); text-align: left; border-bottom: 2px solid var(--cor-futuro); }
+.tabela thead th { border-bottom: 3px solid var(--cor-contorno); text-transform: uppercase; letter-spacing: 0.03em; }
+.tabela tbody th { font-weight: 700; }
+.tabela .num { text-align: right; }
+.tabela .motivo { color: var(--cor-ciano-escuro); font-weight: 700; }
+.marca-regra {
+  display: inline-block;
+  padding: 0 var(--esp-2);
+  border: 2px solid var(--cor-contorno);
+  border-radius: var(--raio-pilula);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.marca-regra.ok { background: var(--cor-verde); color: var(--cor-contorno); }
+.marca-regra.falha { background: var(--cor-vermelho-escuro); color: var(--cor-creme); }
+
+.botao-palco[aria-disabled="true"],
+.botao-palco[aria-disabled="true"]:hover,
+.botao-palco[aria-disabled="true"]:active {
+  background: var(--cor-desab);
+  color: var(--cor-desab-texto);
+  box-shadow: none;
+  transform: none;
+  cursor: progress;
+}
+.botao-palco[aria-disabled="true"]:focus-visible { box-shadow: var(--foco); }
+
+/* ---------- Responsivo das telas fora do jogo (guia §10) ---------- */
+@media (max-width: 1023px) {
+  .tela-inicio { grid-template-columns: minmax(0, 1fr); }
+  .pasta-corpo { grid-template-columns: minmax(0, 1fr); }
+  .tela-inspecao { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 639px) {
+  main { padding: var(--esp-3); }
+  .marquise-titulo { font-size: 3rem; }
+  .fim-cartao h1, .fim-valor { font-size: 2rem; }
+  .fim-cartao { padding: var(--esp-4); }
+}
+
+
+/* ==========================================================================
+   Tela de jogo "Auditório Cartoon" — Lote 6
+   Guia v2.1 §5 (layout), §7 (componentes), §9 (acessibilidade);
+   arquitetura §13.6 (faixas com pontas). Só var(--…) de tokens.css.
+   ========================================================================== */
+main:has(> #tela-jogo:not([hidden])) { max-width: none; padding: 0; }
+
+.tela-jogo {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 920px) 264px;
+  justify-content: center;
+  align-items: start;
+  column-gap: var(--esp-6);
+  padding: var(--esp-4) var(--esp-5) var(--esp-2);   /* base menor: cabe em 720 px no pior caso */
+  color: var(--cor-creme);
+  font: 400 var(--tipo-corpo)/var(--linha-corpo) var(--fonte-texto);
+}
+
+.palco-coluna { display: grid; gap: var(--esp-3); min-width: 0; }
+
+
+
+/* ---------- Cartão da pergunta (guia §7.3) ---------- */
+.grupo-alternativas { border: 0; margin: 0; padding: 0; min-width: 0; }
+.cartao-pergunta {
+  float: left;                         /* legend como bloco comum */
+  width: 100%;
+  position: relative;
+  display: grid; gap: var(--esp-2);
+  margin-bottom: var(--esp-3);
+  padding: var(--esp-4) var(--esp-5);
+  background: var(--cor-azul);
+  color: var(--cor-creme);
+  border: var(--traco);
+  border-radius: var(--raio-cartao);
+  box-shadow: inset 0 0 0 3px var(--cor-ciano), var(--sombra-dura);
+}
+.enunciado {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--cor-creme);
+  font: 700 var(--tipo-pergunta)/var(--linha-pergunta) var(--fonte-display);
+  border-radius: var(--esp-1);
+}
+/* Enunciado maior que o do banco atual: letra menor e rolagem dentro do
+   cartão, só nesse caso (app.js põe a classe). A altura não passa de 2 linhas normais. */
+.enunciado.longo {
+  max-height: calc(2 * var(--tipo-pergunta) * var(--linha-pergunta));
+  overflow-y: auto;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+#form-resposta { position: relative; }
+.cartao-fantasma { position: absolute; margin: 0; z-index: 2; pointer-events: none; }
+.cartas-mesa {
+  position: absolute; top: var(--esp-5); left: 50%; z-index: 3;
+  display: flex; gap: var(--esp-4);
+  transform: translateX(-50%);
+  perspective: 600px;
+  pointer-events: none;
+}
+.carta { width: 72px; height: 99px; backface-visibility: hidden; }
+.carta:not(.com-x) .carta-x, .carta.com-x .carta-vazia { display: none; }
+.risco { display: flex; flex-wrap: wrap; gap: var(--esp-1) var(--esp-5); }
+.risco strong { font-variant-numeric: tabular-nums; }
+.aviso-banco { font-weight: 700; }
+
+/* ---------- Alternativas: faixas com pontas (guia §7.4; arquitetura §13.6) ---------- */
+.alternativas {
+  clear: both;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;                 /* todas as caixas com a mesma altura */
+  gap: var(--esp-3) var(--esp-4);
+  padding: 0 var(--esp-1);
+}
+.alternativa {
+  position: relative;
+  isolation: isolate;
+  display: flex; align-items: center; gap: var(--esp-3);
+  min-height: 68px;
+  padding: var(--esp-2) calc(var(--ponta) + var(--esp-2)) var(--esp-2) calc(var(--ponta) + var(--esp-3));
+  color: var(--cor-creme);
+  font: 700 var(--tipo-alternativa)/var(--linha-alternativa) var(--fonte-texto);
+  cursor: pointer;
+  transition: transform var(--dur-instante);
+}
+.alternativa input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.tela-jogo .alternativa input:focus-visible { box-shadow: none; }
+
+/* Camadas: mesma forma, recuo diferente. --i = recuo; a correção (0,5 e 1,26)
+   deixa as bordas diagonais paralelas na altura de 68 px. */
+.alt-camadas { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.camada {
+  --i: 0px;
+  position: absolute; inset: 0;
+  clip-path: polygon(
+    calc(var(--ponta) + var(--i) * 0.5) var(--i),
+    calc(100% - var(--ponta) - var(--i) * 0.5) var(--i),
+    calc(100% - var(--i) * 1.26) 50%,
+    calc(100% - var(--ponta) - var(--i) * 0.5) calc(100% - var(--i)),
+    calc(var(--ponta) + var(--i) * 0.5) calc(100% - var(--i)),
+    calc(var(--i) * 1.26) 50%);
+}
+.c-sombra { background: var(--cor-contorno); transform: translate(6px, 6px); transition: transform var(--dur-instante); }
+.c-foco { inset: -7px; background: var(--cor-amarelo); display: none; }
+.c-foco-int { inset: -3px; background: var(--cor-contorno); display: none; }
+.c-traco { background: var(--cor-contorno); }
+.c-aro { --i: var(--traco-largura); background: var(--cor-ciano); }
+.c-fundo { --i: 7px; background: var(--cor-azul); }
+.c-fundo .hachura { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.alt-num {
+  flex: none;
+  display: grid; place-items: center;
+  width: 40px; height: 40px;
+  background: var(--cor-laranja);
+  color: var(--cor-contorno);
+  border-radius: 50%;
+  font: 700 1.25rem/1 var(--fonte-display);
+}
+.alt-texto { position: relative; flex: 1; min-width: 0; overflow-wrap: break-word; }
+/* A10: o risco se desenha por cima; o risco do CSS volta no fim. */
+.riscando :is(.alt-texto, .alt-num) { text-decoration-color: transparent; }
+.risco-anim {
+  position: absolute; left: 0; right: 0; top: 50%;
+  height: 3px; margin-top: -1.5px;
+  background: var(--cor-desab-texto);
+  transform-origin: left center;
+}
+.alt-marca { flex: none; font-size: var(--tipo-nota); white-space: nowrap; }
+
+/* Normal → hover → pressionado (CSS 120 ms, sem GSAP) */
+.alternativa:not(.travada):hover { transform: translateY(-2px); }
+.alternativa:not(.travada):hover .c-sombra { transform: translate(8px, 8px); }
+.alternativa:not(.travada):active { transform: translateY(4px); }
+.alternativa:not(.travada):active .c-sombra { transform: translate(2px, 2px); }
+/* Foco: anel amarelo + contorno na forma da faixa */
+.alternativa:has(input:focus-visible) { z-index: 1; }
+.alternativa:has(input:focus-visible) :is(.c-foco, .c-foco-int) { display: block; }
+.alternativa.travada { cursor: default; }
+/* Selecionada */
+.alternativa:has(input:checked) { color: var(--cor-contorno); }
+.alternativa:has(input:checked) .c-fundo { background: var(--cor-laranja); }
+.alternativa:has(input:checked) .c-aro { background: var(--cor-contorno); }
+.alternativa:has(input:checked) .alt-num { background: var(--cor-creme); }
+.alternativa:has(input:checked) .alt-marca:empty::before { content: "● Escolhida" / ""; }
+/* Correta */
+.alternativa.correta { color: var(--cor-contorno); }
+.alternativa.correta .c-fundo { background: var(--cor-verde); }
+.alternativa.correta .c-aro { background: var(--cor-contorno); }
+.alternativa.correta .alt-num { background: var(--cor-creme); }
+/* Errada */
+.alternativa.errada { color: var(--cor-creme); }
+.alternativa.errada .c-fundo { background: var(--cor-vermelho-escuro); }
+.alternativa.errada .c-aro { background: var(--cor-vermelho); }
+.alternativa.errada .alt-num { background: var(--cor-creme); }
+/* Desabilitada (depois da resposta) */
+.alternativa.desabilitada { color: var(--cor-desab-texto); }
+.alternativa.desabilitada :is(.c-fundo, .c-aro) { background: var(--cor-desab); }
+.alternativa.desabilitada .alt-num { background: var(--cor-desab); color: var(--cor-desab-texto); border-color: var(--cor-desab-texto); }
+/* Eliminada (ajuste de 03/12): selo + risco + hachura, sem sombra */
+.alternativa.eliminada { color: var(--cor-desab-texto); }
+.alternativa.eliminada .c-fundo { background: var(--cor-desab); }
+.alternativa.eliminada .c-aro { background: var(--cor-desab-texto); }
+.alternativa.eliminada .alt-num { background: var(--cor-desab); color: var(--cor-desab-texto); border-color: var(--cor-desab-texto); }
+.alternativa.eliminada :is(.alt-texto, .alt-num) {
+  text-decoration: line-through 3px var(--cor-desab-texto);
+}
+:is(.alternativa.eliminada, .alternativa.desabilitada) .c-sombra { display: none; }
+.alt-selo {
+  flex: none;
+  display: inline-flex; align-items: center; gap: var(--esp-1);
+  padding: 2px var(--esp-2);
+  background: var(--cor-creme);
+  color: var(--cor-contorno);
+  border: 2px solid var(--cor-contorno);
+  border-radius: var(--raio-pilula);
+  font: 700 var(--tipo-nota)/var(--linha-nota) var(--fonte-texto);
+  text-decoration: none;
+}
+.selo-icone { width: 18px; height: 18px; flex: none; }
+/* Traço dos ícones ico-pular e ico-devolvido (currentColor): mesma cor de sempre;
+   no forced-colors o navegador troca este color pela cor do sistema (B3). */
+.botao-icone, .selo-icone, .balao-icone { color: var(--cor-contorno); }
+
+/* ---------- Balões (guia §7.7, tipo 2) — espaço sempre reservado ---------- */
+.area-balao {
+  display: grid; gap: var(--esp-4);
+  min-height: 64px;
+  padding-top: 18px;                    /* altura do rabicho */
+}
+.notas { display: grid; gap: var(--esp-4); }
+.balao {
+  --rabicho-x: 50%;
+  position: relative;
+  display: flex; align-items: center; gap: var(--esp-3);
+  padding: var(--esp-2) var(--esp-4);
+  background: var(--cor-creme);
+  color: var(--cor-contorno);
+  border: var(--traco);
+  border-radius: var(--raio-balao);
+  box-shadow: var(--sombra-dura);
+}
+.balao::before, .balao::after {         /* rabicho: contorno + miolo creme */
+  content: "";
+  position: absolute;
+  left: var(--rabicho-x);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.balao::before { top: -20px; width: 32px; height: 20px; margin-left: -16px; background: var(--cor-contorno); }
+.balao::after { top: -13px; width: 22px; height: 15px; margin-left: -11px; background: var(--cor-creme); }
+.balao .falante { align-self: center; }
+.balao-sem-rabicho::before, .balao-sem-rabicho::after { display: none; }
+.balao-linha { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--esp-2) var(--esp-4); min-width: 0; }
+.balao-linha > p { flex: 1 1 18em; line-height: 1.3; }
+.balao-icone { width: 24px; height: 24px; flex: none; }
+.balao-acoes { display: flex; flex-wrap: wrap; gap: var(--esp-3); }
+.balao-acerto, .balao-erro, .balao-erro-tecnico, .balao-solver { padding-left: calc(var(--esp-4) + 8px); }
+.balao-acerto { box-shadow: inset 8px 0 0 var(--cor-verde), var(--sombra-dura); }
+.balao-erro, .balao-erro-tecnico { box-shadow: inset 8px 0 0 var(--cor-vermelho), var(--sombra-dura); }
+.balao-trocou { box-shadow: inset 8px 0 0 var(--cor-ciano), var(--sombra-dura); }
+.balao-recusou { box-shadow: inset 8px 0 0 var(--cor-contorno), var(--sombra-dura); }
+.balao-cartas { box-shadow: inset 8px 0 0 var(--cor-laranja), var(--sombra-dura); }
+.balao:focus-visible { box-shadow: var(--foco), var(--sombra-dura); }
+
+/* ---------- Botões do palco (guia §7.6) ---------- */
+.botao-palco {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--esp-2);
+  min-height: 48px; min-width: 48px;
+  padding: var(--esp-2) var(--esp-5);
+  background: #D6D2C0;
+  color: var(--cor-contorno);
+  border: var(--traco);
+  border-radius: var(--raio-pilula);
+  box-shadow: var(--sombra-dura);
+  font: 700 var(--tipo-corpo)/1.2 var(--fonte-texto);
+  cursor: pointer;
+  transition: transform var(--dur-instante), box-shadow var(--dur-instante);
+}
+.botao-palco:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--sombra-dura-hover); }
+.botao-palco:active:not(:disabled) { transform: translateY(4px); box-shadow: var(--sombra-dura-press); }
+.botao-palco:focus-visible { box-shadow: var(--foco), var(--sombra-dura); }
+.botao-palco:disabled {
+  background: var(--cor-desab);
+  color: var(--cor-desab-texto);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.botao-primario-palco { background: #F4DE48; }
+.botao-ajuda { background: var(--cor-azul); color: var(--cor-creme); }
+.botao-parar-palco { padding-bottom: calc(var(--esp-2) + 8px); }
+.botao-icone { width: 24px; height: 24px; flex: none; }
+.faixa-perigo { position: absolute; left: 0; bottom: 0; width: 100%; height: 8px; }
+.botao-palco:disabled .faixa-perigo { opacity: 0.4; }
+
+.lampadas-pulo { display: inline-flex; align-items: center; gap: 3px; }
+.lampada-pulo {
+  width: 16px; height: 16px;
+  clip-path: var(--forma-estrela);
+  position: relative; top: -2px;          /* sobe um pouco, para alinhar ao texto */
+  background: var(--cor-amarelo);
+}
+.lampada-pulo.apagada { background: var(--cor-desab); }
+
+/* ---------- Mesa (guia §7.2) ---------- */
+.mesa { display: grid; }
+.mesa-frente {
+  display: flex; flex-wrap: wrap; align-items: flex-start;
+  gap: var(--esp-1) var(--esp-4);
+  margin: 0 1%;
+  padding: var(--esp-2) var(--esp-5) var(--esp-3);
+  background: #F4DE48;
+  color: var(--cor-contorno);
+  border: var(--traco);
+  border-radius: 14px;
+}
+.ajuda { display: flex; flex-direction: column; align-items: flex-start; gap: var(--esp-1); }
+.ajuda-parar { margin-left: auto; align-items: flex-end; }
+.tela-jogo .motivo-acoes { flex-basis: 100%; max-width: none; }
+.selo-devolvido {
+  display: inline-flex; align-items: center; gap: var(--esp-1);
+  padding: 0 var(--esp-2);
+  background: var(--cor-creme);
+  color: var(--cor-contorno);
+  border: 2px solid var(--cor-contorno);
+  border-radius: var(--raio-pilula);
+  font: 700 var(--tipo-nota)/var(--linha-nota) var(--fonte-texto);
+}
+
+/* ---------- Escada de prêmios (guia §7.5) ---------- */
+.escada {
+  align-self: stretch;
+  padding: var(--esp-4) var(--esp-3);
+  background: var(--cor-noite);
+  color: var(--cor-creme);
+  border-left: var(--traco);
+}
+.escada-titulo { margin: 0 0 var(--esp-5); font: 700 var(--tipo-falante)/1.2 var(--fonte-display); }
+.escada-compacta { display: none; }
+.lista-escada { list-style: none; margin: 0; padding: 0; display: grid; }
+.degrau {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px 32px 1fr;
+  align-items: center;
+  height: 44px;
+  padding: 0 var(--esp-3) 0 var(--esp-2);
+  color: var(--cor-futuro);
+  border: var(--traco-largura) solid transparent;
+  border-radius: var(--raio-degrau);
+  font: 700 var(--tipo-escada)/var(--linha-escada) var(--fonte-texto);
+  font-variant-numeric: tabular-nums;
+}
+.degrau-marca { display: grid; place-items: center; }
+.degrau-num { text-align: right; padding-right: var(--esp-2); }
+.degrau-valor { text-align: right; }
+.degrau.concluida { color: var(--cor-creme); }
+.degrau.atual { background: var(--cor-amarelo); color: var(--cor-contorno); border-color: var(--cor-contorno); }
+.degrau.perdida { background: var(--cor-vermelho-escuro); color: var(--cor-creme); border-color: var(--cor-contorno); }
+.alvo { width: 24px; height: 24px; }
+.degrau-milhao { margin-bottom: 14px; }
+.degrau-milhao::after {                 /* linha dupla amarela abaixo do milhão */
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: -12px;
+  border-top: 6px double var(--cor-amarelo);
+}
+.rotulo-milhao {
+  position: absolute; left: var(--esp-2); top: -20px;
+  color: var(--cor-amarelo);
+  font: 700 var(--tipo-nota)/1 var(--fonte-texto);
+}
+
+/* ---------- Diálogo de Parar (guia §7.8) ---------- */
+.dialogo-palco {
+  position: fixed;
+  overflow: hidden;
+  max-width: 34rem;
+  padding: calc(var(--esp-5) + 8px) var(--esp-5) var(--esp-5);
+  background: var(--cor-creme);
+  color: var(--cor-contorno);
+  border: var(--traco);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--sombra-dura);
+}
+.dialogo-palco::backdrop { background: color-mix(in srgb, var(--cor-noite) 70%, transparent); }
+.dialogo-palco .falante { display: inline-block; margin-bottom: var(--esp-3); }
+.dialogo-palco h2 { margin: 0 0 var(--esp-2); font: 700 1.5rem/1.2 var(--fonte-display); }
+.dialogo-palco p:not(.falante) { margin-bottom: var(--esp-5); }
+.faixa-perigo-topo { top: 0; bottom: auto; }
+.dialogo-palco .botao-parar-palco { padding-bottom: var(--esp-2); }   /* sem faixa embaixo: a do diálogo fica no topo */
+
+/* ---------- Responsivo da tela de jogo (guia §10) ---------- */
+@media (max-width: 1023px) {
+  .tela-jogo { grid-template-columns: minmax(0, 1fr); row-gap: var(--esp-3); }
+  .escada { order: -1; border-left: 0; border: var(--traco); border-radius: var(--raio-degrau); padding: var(--esp-2) var(--esp-3); }
+  .escada-titulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .escada-compacta { display: flex; justify-content: space-between; align-items: center; gap: var(--esp-4); }
+  .escada-compacta p { font-weight: 700; }
+  .escada-estrelas { display: inline-flex; align-items: center; gap: var(--esp-2); flex: none; position: relative; top: -4px; }
+  .escada-estrelas svg { width: 24px; height: 24px; }
+  .lista-escada { display: none; margin-top: var(--esp-5); }
+  .escada.aberta .lista-escada { display: grid; }
+  .plateia { display: none; }
+}
+@media (max-width: 639px) {
+  .tela-jogo { padding: var(--esp-3) var(--esp-3) 220px; }
+  .palco-fundo { display: none; }              /* fundo noite chapado */
+  .enunciado { font-size: 1.375rem; }
+  .alternativas { grid-template-columns: minmax(0, 1fr); }
+  .mesa { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; background: var(--cor-noite); }
+  .mesa-frente { margin: 0; border-top: var(--traco); border-radius: 0; padding: var(--esp-2) var(--esp-3); }
+  .ajuda-parar { margin-left: 0; align-items: flex-start; }
+}
+
+/* ---------- Alto contraste do Windows (guia §7.4, §9.5) ---------- */
+@media (forced-colors: active) {
+  .palco-fundo, .faixa-perigo, .alt-camadas,
+  .balao::before, .balao::after, .estrelas, .estrelas-lado, .marquise-estrela, .engrenagens,
+  .cartas-mesa { display: none; }
+  :focus-visible { outline-color: Highlight; }
+  .carimbo, .marca-regra, .selo-devolvido, .alt-selo { border-color: CanvasText; }
+  /* Lâmpadas do Pular: acesa cheia, apagada vazia (o texto "N restantes" também fica). */
+  .lampada-pulo { forced-color-adjust: none; border-color: CanvasText; }
+  .lampada-pulo.acesa { background: CanvasText; }
+  .lampada-pulo.apagada { background: Canvas; }
+  /* <svg> preserva o color do autor (preserve-parent-color): herdar faz o traço
+     currentColor seguir a cor do sistema do botão, do selo ou do balão (B3). */
+  .botao-icone, .selo-icone, .balao-icone { color: inherit; }
+  .alternativa { border: 3px solid CanvasText; }
+  .alternativa:has(input:checked), .alternativa.correta, .alternativa.errada { border: 6px double CanvasText; }
+  .alternativa:has(input:focus-visible) { outline: 3px solid Highlight; outline-offset: 3px; }
+  .alternativa.eliminada { border: 3px dashed GrayText; color: GrayText; }
+  .alternativa.eliminada :is(.alt-texto, .alt-num) { text-decoration-color: GrayText; }
+
+  .degrau.atual, .degrau.perdida { border: 3px double CanvasText; }
+  .tela-jogo :focus-visible { outline-color: Highlight; }
+}
+
+/* ---------- Movimento reduzido (guia §8.1, §9.5): nada se move ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  .alternativa:not(.travada):is(:hover, :active),
+  .botao-palco:not(:disabled):is(:hover, :active) { transform: none; }
+}
