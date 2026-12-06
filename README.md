@@ -7,7 +7,6 @@ Implementação do **Jogo do Milhão** em **SWI-Prolog** utilizando **Constraint
 - Gerar partidas balanceadas de 10 rodadas (unicidade, escalada de dificuldade, anti-repetição adjacente e balanceamento global de temas).
 - Recalcular dinamicamente perguntas substitutas ao acionar **Pular** (re-solving CSP).
 - Eliminar alternativas incorretas via restrição na ajuda das **Cartas**.
-- Comparar empiricamente **CLP(FD)** vs. **Generate-and-Test** (Prolog puro).
 
 ## Documentação
 - Planejamento completo: [PLANEJAMENTO.md](PLANEJAMENTO.md) (versão PDF: [PLANEJAMENTO.pdf](PLANEJAMENTO.pdf))

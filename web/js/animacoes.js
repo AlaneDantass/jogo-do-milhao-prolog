@@ -45,11 +45,9 @@ const LIMPAR = "transform,opacity,visibility";
 // ---------- Catálogo (guia §8.2). Cada fábrica: (alvos, gsap) → animação ----------
 // alvos é um objeto com os elementos já desenhados pelo app.js.
 const catalogo = {
-  // A1 — Início: holofotes acendem (0 → 0,10, −20° → 0) e o título cai. 900 ms.
-  A1({ holofotes, titulo }, gsap) {
+  // A1 — Início: o título cai. 900 ms.
+  A1({ titulo }, gsap) {
     const tl = gsap.timeline();
-    tl.fromTo(lista(holofotes), { opacity: 0, rotation: -20, transformOrigin: "50% 0%" },
-      { opacity: 0.1, rotation: 0, duration: 0.54, stagger: 0.12, ease: E.suave(), clearProps: LIMPAR }, 0);
     if (titulo) {
       marcar(titulo);
       tl.fromTo(titulo, { y: -60, opacity: 0 },
@@ -78,9 +76,8 @@ const catalogo = {
         onComplete: () => desmarcar(placa) });
   },
 
-  // A4 — Confirmar: lâmpadas da mesa acendem uma vez, em sequência; holofotes
-  // 2 e 3 apontam ao centro e voltam. 800 ms, linear. Cada lâmpada acende 1 vez.
-  A4({ lampadas, holofoteEsq, holofoteDir }, gsap) {
+  // A4 — Confirmar: lâmpadas da mesa acendem uma vez, em sequência. 800 ms, linear. Cada lâmpada acende 1 vez.
+  A4({ lampadas }, gsap) {
     const ls = lista(lampadas);
     const tl = gsap.timeline();
     if (ls.length) {
@@ -88,10 +85,6 @@ const catalogo = {
       tl.to(ls, { keyframes: { opacity: [0.35, 1, 0.35] }, duration: 0.15, stagger: passo,
                   ease: "none", clearProps: "opacity" }, 0);
     }
-    if (holofoteEsq) tl.to(holofoteEsq, { keyframes: { rotation: [0, -7, 0] }, transformOrigin: "50% 0%",
-                                          duration: 0.8, ease: "none", clearProps: LIMPAR }, 0);
-    if (holofoteDir) tl.to(holofoteDir, { keyframes: { rotation: [0, 7, 0] }, transformOrigin: "50% 0%",
-                                          duration: 0.8, ease: "none", clearProps: LIMPAR }, 0);
     return tl;
   },
 
@@ -206,13 +199,6 @@ const catalogo = {
       tl.to(est, { y: "+=220", opacity: 0, duration: 0.6, ease: "power1.in", clearProps: LIMPAR }, 0.85);
     });
     return tl;
-  },
-
-  // A13 — Fim por erro ou parada: holofotes baixam (0,10 → 0,04). 600 ms.
-  // O 0,04 final vem do CSS (body.meia-luz).
-  A13({ holofotes }, gsap) {
-    return gsap.fromTo(lista(holofotes), { opacity: 0.1 },
-      { opacity: 0.04, duration: 0.6, ease: E.suave(), clearProps: LIMPAR });
   },
 
   // A14 — Inspeção: carimbos aparecem (1,4 → 1, −8° → −3°). 4 × 150 ms.

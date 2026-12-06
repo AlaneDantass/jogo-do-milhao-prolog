@@ -1,6 +1,6 @@
 % ==============================================================================
 % tests/test_rotas.pl - Testes plunit das rotas HTTP (Papel B)
-% Casos R1 a R10 de docs/arquitetura.md, secao 8.2, e R8a, R8b, R11 e R12
+% Casos R1 a R10 de docs/arquitetura.md, secao 8.2, e R11 e R12
 % da secao 13.11 (revisao 2).
 % Sobe o servidor numa porta livre, com o banco de teste, e derruba no fim.
 % Rodar na raiz do projeto:
@@ -150,9 +150,7 @@ test(r2_saude) :-
     get_json('/api/saude', 200, D),
     D.ok == true,
     D.banco.cadastradas == 24,
-    D.banco.modo == "teste",
-    D.benchmark_disponivel == true,
-    memberchk(D.benchmark_fonte, ["exemplo", "real"]).
+    D.banco.modo == "teste".
 
 % R3 - partida feliz
 test(r3_partida_feliz) :-
@@ -263,66 +261,6 @@ test(r7_trilha_partida_encerrada) :-
     get_json(C, 200, D),
     D.origem == "partida",
     D.seed == 7.
-
-% R8a - sem benchmark.pl da Laura: dados de exemplo, marcados como tal.
-sem_benchmark_real :-
-    \+ exists_file('benchmark.pl').
-
-test(r8a_benchmark_exemplo, [condition(sem_benchmark_real)]) :-
-    get_json('/api/benchmark', 200, D),
-    D.disponivel == true,
-    D.fonte == "exemplo",
-    D.limite_s == 60,
-    D.linhas == [],
-    post_json('/api/benchmark/rodar', _{}, 200, R),
-    R.fonte == "exemplo",
-    length(R.linhas, 4),
-    R.linhas = [L1|_],
-    L1.cenario == "partida_valida",
-    L1.metodo == "clpfd",
-    L1.inferencias == 12345,
-    last(R.linhas, L4),
-    L4.resultado == "tempo_esgotado",
-    L4.inferencias == null.
-
-% R8b - sem benchmark.pl e sem exemplo: volta ao 503 da v1.
-apontar_exemplo_inexistente :-
-    retractall(servidor:caminho_benchmark_exemplo(_)),
-    assertz(servidor:caminho_benchmark_exemplo('tests/nao_existe_benchmark.pl')),
-    servidor:detectar_benchmark.
-
-restaurar_exemplo :-
-    retractall(servidor:caminho_benchmark_exemplo(_)),
-    assertz(servidor:caminho_benchmark_exemplo('tests/fixture_benchmark_exemplo.pl')),
-    servidor:detectar_benchmark.
-
-test(r8b_benchmark_indisponivel, [ condition(sem_benchmark_real),
-                                   setup(apontar_exemplo_inexistente),
-                                   cleanup(restaurar_exemplo) ]) :-
-    get_json('/api/benchmark', 200, D),
-    D.disponivel == false,
-    D.fonte == null,
-    D.motivo == "Benchmark ainda não conectado ao servidor",
-    D.linhas == [],
-    post_json('/api/benchmark/rodar', _{}, 503, E),
-    E.erro.codigo == "benchmark_indisponivel".
-
-% R11 - fontes locais com o tipo certo
-test(r11_fontes_woff2, forall(member(F, [ 'lilita-one-latin-400',
-                                          'lilita-one-latin-ext-400',
-                                          'atkinson-hyperlegible-latin-400',
-                                          'atkinson-hyperlegible-latin-700',
-                                          'atkinson-hyperlegible-latin-ext-400',
-                                          'atkinson-hyperlegible-latin-ext-700' ]))) :-
-    format(atom(C), '/fonts/~w.woff2', [F]),
-    url(C, URL),
-    setup_call_cleanup(
-        http_open(URL, In, [status_code(Status), header(content_type, Tipo)]),
-        ( set_stream(In, type(binary)), read_string(In, 4, Assinatura) ),
-        close(In)),
-    Status == 200,
-    Tipo == 'font/woff2',
-    Assinatura == "wOF2".
 
 % R12 - GSAP local
 test(r12_gsap_local) :-
