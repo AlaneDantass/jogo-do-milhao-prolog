@@ -1,0 +1,98 @@
+/* ==========================================================================
+   tokens.css — medidas fixas do Design System "Auditório Cartoon"
+   Fonte: docs/design-guide.md v2.1, §4.1 a §4.8; arquitetura §13.2.
+   Só variáveis. Componentes ficam em estilo.css.
+   ========================================================================== */
+
+/* Lilita One (OFL), só no título da tela inicial. */
+@font-face {
+  font-family: "Lilita One";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/lilita-one-latin-400.woff2") format("woff2");
+}
+
+:root {
+  --forma-estrela: polygon(50.0% 0.0%, 61.8% 38.2%, 100.0% 38.2%, 69.1% 61.8%, 80.9% 100.0%, 50.0% 76.4%, 19.1% 100.0%, 30.9% 61.8%, 0.0% 38.2%, 38.2% 38.2%);
+  /* ---------- Cores (guia §4.1): 16 + 1 da §7.4, sólidas, sem gradiente ---------- */
+  --cor-noite: #060B24;
+  --cor-azul: #2F4698;
+  --cor-azul-vivo: #3F5FC0;
+  --cor-contorno: #0A0F2E;
+  --cor-creme: #FFFDF5;
+  --cor-ciano: #F4DE48;  /* agora amarelo: bordas e detalhes */
+  --cor-ciano-escuro: #0B5A70;
+  --cor-amarelo: #F4DE48;
+  --cor-laranja: #F4DE48;
+  --cor-rosa: #FF3D8B;
+  --cor-verde: #29C25A;
+  --cor-vermelho: #E8333A;
+  --cor-vermelho-escuro: #B3121D;
+  --cor-futuro: #A9C4FF;
+  --cor-desab: #3A4A80;
+  --cor-desab-texto: #C3CCEB;
+  --cor-desab-hachura: #2B3766;  /* só na Eliminada: listra escura da hachura (guia §7.4) */
+
+  /* ---------- Tipografia (guia §4.3), base 18 px ---------- */
+  --fonte-display: Helvetica, "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  --fonte-texto: Helvetica, "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  --tipo-titulo: 3rem;          /* Helvetica bold, altura de linha 1.05 */
+  --tipo-pergunta: 1.625rem;    /* Helvetica bold, 1.25 */
+  --tipo-alternativa: 1.25rem;  /* Helvetica 700, 1.25 */
+  --tipo-falante: 1.125rem;     /* Helvetica bold, 1 */
+  --tipo-corpo: 1rem;           /* Helvetica 400/700, 1.45 */
+  --tipo-escada: 1rem;          /* Helvetica 700, algarismos tabulares, 1 */
+  --tipo-nota: 0.875rem;        /* Helvetica 400, 1.4 */
+  --linha-titulo: 1.05;
+  --linha-pergunta: 1.25;
+  --linha-alternativa: 1.25;
+  --linha-falante: 1;
+  --linha-corpo: 1.45;
+  --linha-escada: 1;
+  --linha-nota: 1.4;
+
+  /* ---------- Espaçamento (guia §4.4) ---------- */
+  --esp-1: 4px;
+  --esp-2: 8px;
+  --esp-3: 12px;
+  --esp-4: 16px;
+  --esp-5: 24px;
+  --esp-6: 32px;
+  --esp-7: 48px;
+
+  /* ---------- Raios e pontas (guia §4.5) ---------- */
+  --ponta: 26px;
+  --raio-cartao: 28px;
+  --raio-balao: 24px;
+  --raio-pilula: 999px;
+  --raio-degrau: 10px;
+
+  /* ---------- Traço e sombra (guia §4.6), sombra sempre sem desfoque ---------- */
+  --traco-largura: 4px;
+  --traco: 4px solid var(--cor-contorno);
+  --traco-fino: 3px;
+  --borda-placa: 3px solid var(--cor-ciano);
+  --sombra-dura: 6px 6px 0 var(--cor-contorno);
+  --sombra-dura-hover: 8px 8px 0 var(--cor-contorno);
+  --sombra-dura-press: 2px 2px 0 var(--cor-contorno);
+  --foco: 0 0 0 3px var(--cor-contorno), 0 0 0 7px var(--cor-amarelo);
+
+  /* ---------- Movimento (guia §4.7) ----------
+     Os eases são nomes do GSAP; animacoes.js os lê como texto. */
+  --dur-instante: 120ms;
+  --dur-rapida: 250ms;
+  --dur-media: 400ms;
+  --dur-elastica: 700ms;
+  --dur-suspense: 800ms;
+  --dur-festa: 1500ms;
+  --ease-elastico: "elastic.out(1, 0.4)";
+  --ease-salto: "back.out(1.8)";
+  --ease-saida: "power3.in";
+  --ease-suave: "power2.out";
+}
+
+/* Celular: pontas menores (guia §4.5, §10). */
+@media (max-width: 639px) {
+  :root { --ponta: 20px; }
+}
