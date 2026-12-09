@@ -88,43 +88,70 @@ function criarGrafo() {
   const sfx = new T.Volume(-4).connect(limiter);
 
   // --- Camadas da música (cada uma com Volume próprio) ---
+  // Ré maior, progressão I-V-vi-IV (D, A, Bm, G): clara e animada, boa para concentrar.
+  // Cada acorde dura 1 compasso; as sequências repetem a cada 4 compassos.
+  // Objetos, não arrays: o Tone.Sequence trata array aninhado como subdivisão do passo.
   const camada = (nivel) => new T.Volume(nivel).connect(musica);
-  const vDrone = camada(MUDO);
-  const vPulso = camada(MUDO);
+  const vPad = camada(MUDO);
+  const vBaixo = camada(MUDO);
   const vPerc = camada(MUDO);
   const vArp = camada(MUDO);
+  const acordes = [
+    { pad: ["D3", "F#3", "A3"], raiz: "D2", quinta: "A2", oitava: "D3", arp: ["D4", "F#4", "A4", "D5"] },
+    { pad: ["C#3", "E3", "A3"], raiz: "A1", quinta: "E2", oitava: "A2", arp: ["A4", "C#5", "E5", "A5"] },
+    { pad: ["B2", "D3", "F#3"], raiz: "B1", quinta: "F#2", oitava: "B2", arp: ["B4", "D5", "F#5", "B5"] },
+    { pad: ["B2", "D3", "G3"], raiz: "G1", quinta: "D2", oitava: "G2", arp: ["B4", "D5", "G5", "D5"] },
+  ];
 
-  const droneFiltro = new T.Filter(520, "lowpass").connect(vDrone);
-  const drone = new T.PolySynth(T.Synth, {
-    oscillator: { type: "sawtooth" },
-    envelope: { attack: 1.2, decay: 0.2, sustain: 0.9, release: 2.5 },
-  }).connect(droneFiltro);
-  drone.volume.value = -14;
-  // Objetos, não arrays: o Tone.Sequence trata array aninhado como subdivisão do passo.
-  const acordes = [{ n: ["D2", "A2", "F3"] }, { n: ["D2", "A2", "F3"] }, { n: ["Bb1", "F2", "D3"] }, { n: ["A1", "E2", "A2"] }];
-  const seqDrone = new T.Sequence((t, a) => drone.triggerAttackRelease(a.n, "1m", t), acordes, "1m");
+  // Pad: acorde macio de ondas senoidais puras, sem desafinação (nada de "grinado"),
+  // ataque lento e filtro baixo para soar como cordas ao fundo.
+  const pad = new T.PolySynth(T.Synth, {
+    oscillator: { type: "sine" },
+    envelope: { attack: 0.6, decay: 0.3, sustain: 0.8, release: 1.6 },
+  }).connect(new T.Filter(1100, "lowpass").connect(vPad));
+  pad.volume.value = -15;
+  const seqPad = new T.Sequence((t, a) => pad.triggerAttackRelease(a.pad, "1m", t), acordes, "1m");
 
+  // Baixo saltitante: raiz, oitava e quinta em colcheias.
+  const baixo = new T.Synth({
+    oscillator: { type: "triangle" },
+    envelope: { attack: 0.005, decay: 0.22, sustain: 0.05, release: 0.1 },
+  }).connect(vBaixo);
+  const passos = ["raiz", null, "oitava", null, "quinta", null, "oitava", "quinta"];
+  const notasBaixo = acordes.flatMap((c) => passos.map((p) => (p ? { n: c[p], v: p === "raiz" ? 0.95 : 0.7 } : null)));
+  const seqBaixo = new T.Sequence((t, x) => { if (x) baixo.triggerAttackRelease(x.n, "8n", t, x.v); }, notasBaixo, "8n");
+
+  // Percussão leve: bumbo macio nos tempos 1 e 3 e chimbal em semicolcheias.
   const bumbo = new T.MembraneSynth({
-    pitchDecay: 0.04, octaves: 3,
-    envelope: { attack: 0.001, decay: 0.3, sustain: 0, release: 0.1 },
-  }).connect(vPulso);
-  const batidas = [{ v: 0.9 }, { v: 0.5 }, null, null, { v: 0.8 }, { v: 0.45 }, null, null];
-  const seqPulso = new T.Sequence((t, b) => { if (b) bumbo.triggerAttackRelease("D1", "16n", t, b.v); }, batidas, "8n");
-
+    pitchDecay: 0.02, octaves: 2,
+    envelope: { attack: 0.001, decay: 0.18, sustain: 0, release: 0.08 },
+  }).connect(vPerc);
+  bumbo.volume.value = -4;
+  const seqBumbo = new T.Sequence((t, x) => { if (x) bumbo.triggerAttackRelease("G1", "16n", t, x.v); },
+    [{ v: 0.8 }, null, null, null, { v: 0.65 }, null, null, null], "8n");
   const chimbal = new T.NoiseSynth({
     noise: { type: "white" },
-    envelope: { attack: 0.001, decay: 0.04, sustain: 0 },
-  }).connect(new T.Filter(7000, "highpass").connect(vPerc));
-  chimbal.volume.value = -6;
-  const ritmo = [1, 0, 0.6, 1, 0.8, 0, 0.6, 0, 1, 0, 0.6, 1, 0.8, 0.6, 0.8, 0];
+    envelope: { attack: 0.001, decay: 0.035, sustain: 0 },
+  }).connect(new T.Filter(7500, "highpass").connect(vPerc));
+  chimbal.volume.value = -9;
+  const ritmo = [0.9, 0, 0.5, 0, 0.8, 0, 0.5, 0.6, 0.9, 0, 0.5, 0, 0.8, 0, 0.5, 0.7];
   const seqPerc = new T.Sequence((t, v) => { if (v) chimbal.triggerAttackRelease("32n", t, v); }, ritmo, "16n");
 
-  const arp = new T.Synth({
-    oscillator: { type: "triangle" },
-    envelope: { attack: 0.005, decay: 0.2, sustain: 0, release: 0.1 },
-  }).connect(vArp);
-  const notas = ["D4", "F4", "A4", "C5", "A4", "F4", "E4", "G4", "D4", "F4", "A4", "D5", "C5", "A4", "G4", "E4"];
-  const seqArp = new T.Sequence((t, n) => arp.triggerAttackRelease(n, "16n", t), notas, "8n");
+  // Arpejo macio, tom de marimba/kalimba: FM suave com modulação que morre rápido
+  // (o "toque" da madeira) e filtro que tira o brilho metálico; eco curto e discreto.
+  const arp = new T.FMSynth({
+    harmonicity: 2,
+    modulationIndex: 1.1,
+    oscillator: { type: "sine" },
+    envelope: { attack: 0.012, decay: 0.45, sustain: 0, release: 0.5 },
+    modulation: { type: "sine" },
+    modulationEnvelope: { attack: 0.005, decay: 0.12, sustain: 0, release: 0.2 },
+  });
+  arp.volume.value = -7;
+  arp.chain(new T.Filter(2400, "lowpass"), new T.FeedbackDelay({ delayTime: "8n.", feedback: 0.2, wet: 0.2 }), vArp);
+  const ordem = [0, 2, 1, 3, 2, 1, 3, 2];
+  const notasArp = acordes.flatMap((c) => ordem.map((i) => ({ n: c.arp[i] })));
+  const seqArp = new T.Sequence((t, x) => arp.triggerAttackRelease(x.n, "16n", t), notasArp, "8n");
 
   // --- Vozes de efeitos ---
   const bip = new T.PolySynth(T.Synth, {
@@ -163,8 +190,8 @@ function criarGrafo() {
 
   return {
     T, limiter, duck, musica, sfx,
-    camadas: { drone: vDrone, pulso: vPulso, perc: vPerc, arp: vArp },
-    seqs: [seqDrone, seqPulso, seqPerc, seqArp],
+    camadas: { pad: vPad, baixo: vBaixo, perc: vPerc, arp: vArp },
+    seqs: [seqPad, seqBaixo, seqBumbo, seqPerc, seqArp],
     vozes: { bip, grave, quadrada, fanfarra, surdo, vento, filtroVento, tique },
   };
 }
@@ -254,14 +281,16 @@ function tocarCue(g, nome, alvos, t0) {
 // ---------------------------------------------------------------------------
 // Música adaptativa
 // ---------------------------------------------------------------------------
+// Tensão sobe com energia, não com escuridão: mais camadas e andamento mais vivo.
+//   rodadas 1-3: pad + arpejo suave | 4-6: + baixo | 7-9: + percussão | 10: tudo mais forte
 function niveisDaRodada(r) {
-  const n = { drone: -4, pulso: MUDO, perc: MUDO, arp: MUDO };
-  if (r >= 4) n.pulso = -6;
-  if (r >= 7) { n.perc = -14; n.arp = -12; }
-  if (r >= 10) { n.pulso = -4; n.perc = -11; n.arp = -9; }
+  const n = { pad: -6, arp: -17, baixo: MUDO, perc: MUDO };
+  if (r >= 4) { n.arp = -12; n.baixo = -9; }
+  if (r >= 7) { n.pad = -7; n.arp = -10; n.baixo = -8; n.perc = -13; }
+  if (r >= 10) { n.arp = -8; n.baixo = -7; n.perc = -10; }
   return n;
 }
-const bpmDaRodada = (r) => (r >= 10 ? 104 : r >= 7 ? 98 : r >= 4 ? 92 : 84);
+const bpmDaRodada = (r) => (r >= 10 ? 114 : r >= 7 ? 108 : r >= 4 ? 102 : 96);
 
 function aplicarRodada(g, r, rampa) {
   const n = niveisDaRodada(r);
