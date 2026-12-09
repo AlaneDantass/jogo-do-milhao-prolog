@@ -584,6 +584,12 @@ main:has(> #tela-jogo:not([hidden])) { max-width: none; padding: 0; }
 }
 .ajuda { display: flex; flex-direction: column; align-items: flex-start; gap: var(--esp-1); }
 .ajuda-parar { margin-left: auto; align-items: flex-end; }
+/* Parar + botão de som na mesma linha (o som fica sempre à mão, no início e no jogo). */
+.parar-linha { display: flex; align-items: flex-start; gap: var(--esp-2); }
+.parar-linha .botao-parar-palco { flex: 1 1 auto; }
+.botao-som { flex: none; width: 48px; padding: var(--esp-2); }
+.som-icone { width: 24px; height: 24px; flex: none; }
+.botao-som[aria-checked="true"] .som-corte, .botao-som[aria-checked="false"] .som-onda { display: none; }
 .tela-jogo .motivo-acoes { flex-basis: 100%; max-width: none; }
 .selo-devolvido {
   display: inline-flex; align-items: center; gap: var(--esp-1);
