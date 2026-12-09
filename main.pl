@@ -13,10 +13,14 @@
 %   swipl main.pl                  -> http://localhost:8000/
 %   swipl main.pl --porta=8080     -> outra porta
 %   swipl main.pl --banco-teste    -> completa o banco com perguntas [TESTE]
+%   swipl main.pl --host=0.0.0.0   -> escuta em todas as interfaces (nuvem)
+% Porta: --porta=N, senao a variavel de ambiente PORT (Render), senao 8000.
+% Sem --host, escuta so em localhost (padrao local; LGPD).
 % ==============================================================================
 
 :- module(servidor, [
     iniciar_servidor/2,
+    iniciar_servidor/3,
     parar_servidor/1,
     usar_banco_teste/0
 ]).
@@ -69,13 +73,14 @@ limite_partidas(50).
 main :-
     current_prolog_flag(argv, Argv),
     porta_das_opcoes(Argv, Porta),
+    host_das_opcoes(Argv, Host),
     (   memberchk('--banco-teste', Argv)
     ->  usar_banco_teste
     ;   true
     ),
-    iniciar_servidor(Porta, PortaUsada),
-    format("Jogo do Milhão em http://localhost:~w/  (Ctrl+C para sair)~n",
-           [PortaUsada]),
+    iniciar_servidor(Host, Porta, PortaUsada),
+    format("Jogo do Milhão em http://~w:~w/  (Ctrl+C para sair)~n",
+           [Host, PortaUsada]),
     thread_get_message(_).
 
 porta_das_opcoes(Argv, Porta) :-
@@ -84,12 +89,29 @@ porta_das_opcoes(Argv, Porta) :-
     atom_number(Texto, Porta),
     integer(Porta), !.
 porta_das_opcoes(_, Porta) :-
+    getenv('PORT', Texto),
+    atom_number(Texto, Porta),
+    integer(Porta),
+    Porta > 0, !.
+porta_das_opcoes(_, Porta) :-
     porta_padrao(Porta).
+
+% host_das_opcoes(+Argv, -Host): --host=ENDERECO, senao localhost.
+host_das_opcoes(Argv, Host) :-
+    member(Opcao, Argv),
+    atom_concat('--host=', Host, Opcao),
+    Host \== '', !.
+host_das_opcoes(_, localhost).
 
 % iniciar_servidor(?Porta, -PortaUsada): so em localhost. Porta livre -> o
 % sistema escolhe (usado nos testes).
-iniciar_servidor(Porta, Porta) :-
-    http_server(http_dispatch, [port(localhost:Porta)]).
+iniciar_servidor(Porta, PortaUsada) :-
+    iniciar_servidor(localhost, Porta, PortaUsada).
+
+% iniciar_servidor(+Host, ?Porta, -PortaUsada): Host = localhost (padrao) ou
+% 0.0.0.0 para a nuvem (Docker/Render).
+iniciar_servidor(Host, Porta, Porta) :-
+    http_server(http_dispatch, [port(Host:Porta)]).
 
 parar_servidor(Porta) :-
     http_stop_server(Porta, []).
