@@ -557,6 +557,12 @@ function textoAlternativa(indice) {
   return alt ? alt.texto : "";
 }
 
+// Rola até o elemento depois do layout e do ResizeObserver da barra fixa (celular): o
+// scroll-padding-bottom do CSS já descontou a altura nova da barra, então não fica atrás dela.
+function revelar(elemento) {
+  requestAnimationFrame(() => requestAnimationFrame(() => elemento.scrollIntoView({ block: "nearest", behavior: "auto" })));
+}
+
 function mostrarConfirmacao(indice) {
   const texto = textoAlternativa(indice);
   const p = $("confirmacao-texto");
@@ -569,7 +575,10 @@ function mostrarConfirmacao(indice) {
   $("erro-jogo").hidden = true;
   modoAcoes = "confirmando";
   atualizarAcoes();
-  if (focarConfirmar) $("btn-confirmar").focus();
+  if (focarConfirmar) {
+    $("btn-confirmar").focus({ preventScroll: true });
+    revelar($("btn-confirmar"));
+  }
   anunciar(`Confirma a resposta ${indice}, ${texto}?`);
   animar("A3", document.querySelector(`.alternativa[data-indice="${indice}"]`));
 }
@@ -861,6 +870,14 @@ function desenharTrilha(t) {
 
 // ---------- Eventos ----------
 function ligarEventos() {
+  // Celular: a barra de ajudas fica fixa embaixo. Guarda a altura real em --mesa-alt para o
+  // padding da tela e o scroll-padding (foco/rolagem nunca param atrás da barra).
+  const mesa = document.querySelector(".mesa");
+  if (mesa && "ResizeObserver" in window) {
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--mesa-alt", `${Math.ceil(mesa.getBoundingClientRect().height)}px`);
+    }).observe(mesa);
+  }
   $("btn-jogar").addEventListener("click", jogar);
   $("btn-jogar-novo").addEventListener("click", jogar);
   $("btn-inspecionar").addEventListener("click", () => abrirInspecao(null));
