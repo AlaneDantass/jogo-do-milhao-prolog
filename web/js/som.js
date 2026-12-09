@@ -1,6 +1,7 @@
 // =============================================================================
 // som.js — trilha adaptativa e efeitos do jogo (Tone.js local: vendor/Tone.js).
-// Nada de arquivo de áudio: tudo é sintetizado na hora.
+// Efeitos: sintetizados na hora. Trilha: amostras de piano (web/audio/piano/,
+// Salamander Grand Piano, CC BY 3.0, ver LEIA-ME.txt da pasta).
 //
 // Regras:
 //   - Só toca depois de um toque ou tecla (política dos navegadores). Antes
@@ -55,6 +56,29 @@ function carregarTone() {
   return carregando;
 }
 
+// Amostras do piano (Salamander Grand Piano, CC BY 3.0 - Alexander Holm). 13 arquivos,
+// ~1 MB, baixados uma vez; o Tone.Sampler transpõe as notas que ficam entre eles.
+const CAMINHO_PIANO = "/audio/piano/";
+const AMOSTRAS_PIANO = {
+  A1: "A1.mp3", C2: "C2.mp3", "F#2": "Fs2.mp3", A2: "A2.mp3", C3: "C3.mp3", "F#3": "Fs3.mp3",
+  A3: "A3.mp3", C4: "C4.mp3", "F#4": "Fs4.mp3", A4: "A4.mp3", C5: "C5.mp3", "F#5": "Fs5.mp3", A5: "A5.mp3",
+};
+let pianoBufs = null;
+const GANHO_PIANO = 11; // dB: as amostras são baixas perto dos efeitos
+
+function carregarPiano() {
+  if (!pianoBufs) {
+    pianoBufs = carregarTone().then((T) => new Promise((resolve, reject) => {
+      const b = new T.ToneAudioBuffers({
+        urls: AMOSTRAS_PIANO, baseUrl: CAMINHO_PIANO,
+        onload: () => resolve(b),
+        onerror: (e) => reject(e),
+      });
+    })).catch((e) => { pianoBufs = null; throw e; });
+  }
+  return pianoBufs;
+}
+
 // Chamado em cada toque/tecla até o áudio estar liberado.
 function desbloquear() {
   if (!ligado || G) return;
@@ -72,6 +96,7 @@ function liberado() {
   if (G || !ligado) return;
   G = criarGrafo();
   G.seqs.forEach((q) => q.start(0));
+  carregarPiano().then((b) => { if (G) G.ligarPiano(b); }).catch(() => { /* sem piano: só os efeitos */ });
   document.removeEventListener("pointerdown", desbloquear, true);
   document.removeEventListener("keydown", desbloquear, true);
   if (jogando) iniciarMusica();
@@ -88,13 +113,15 @@ function criarGrafo() {
   const sfx = new T.Volume(-4).connect(limiter);
 
   // --- Camadas da música (cada uma com Volume próprio) ---
-  // Ré maior, progressão I-V-vi-IV (D, A, Bm, G): clara e animada, boa para concentrar.
-  // Cada acorde dura 1 compasso; as sequências repetem a cada 4 compassos.
+  // Só piano. Ré maior, progressão I-V-vi-IV (D, A, Bm, G): clara e animada, boa para
+  // concentrar. Cada acorde dura 1 compasso; as sequências repetem a cada 4 compassos.
   // Objetos, não arrays: o Tone.Sequence trata array aninhado como subdivisão do passo.
+  // Os Samplers só existem depois que as amostras chegam (ligarPiano); até lá as
+  // sequências rodam em silêncio.
   const camada = (nivel) => new T.Volume(nivel).connect(musica);
   const vPad = camada(MUDO);
   const vBaixo = camada(MUDO);
-  const vPerc = camada(MUDO);
+  const vAcento = camada(MUDO);
   const vArp = camada(MUDO);
   const acordes = [
     { pad: ["D3", "F#3", "A3"], raiz: "D2", quinta: "A2", oitava: "D3", arp: ["D4", "F#4", "A4", "D5"] },
@@ -102,56 +129,48 @@ function criarGrafo() {
     { pad: ["B2", "D3", "F#3"], raiz: "B1", quinta: "F#2", oitava: "B2", arp: ["B4", "D5", "F#5", "B5"] },
     { pad: ["B2", "D3", "G3"], raiz: "G1", quinta: "D2", oitava: "G2", arp: ["B4", "D5", "G5", "D5"] },
   ];
+  const piano = {}; // pad, baixo, acento, arp (Samplers)
 
-  // Pad: acorde macio de ondas senoidais puras, sem desafinação (nada de "grinado"),
-  // ataque lento e filtro baixo para soar como cordas ao fundo.
-  const pad = new T.PolySynth(T.Synth, {
-    oscillator: { type: "sine" },
-    envelope: { attack: 0.6, decay: 0.3, sustain: 0.8, release: 1.6 },
-  }).connect(new T.Filter(1100, "lowpass").connect(vPad));
-  pad.volume.value = -15;
-  const seqPad = new T.Sequence((t, a) => pad.triggerAttackRelease(a.pad, "1m", t), acordes, "1m");
+  // Acordes longos de fundo: piano suave, pedal "pisado" (release longo), filtro que tira o brilho.
+  const seqPad = new T.Sequence((t, a) => { if (piano.pad) piano.pad.triggerAttackRelease(a.pad, "1m", t, 0.42); },
+    acordes, "1m");
 
-  // Baixo saltitante: raiz, oitava e quinta em colcheias.
-  const baixo = new T.Synth({
-    oscillator: { type: "triangle" },
-    envelope: { attack: 0.005, decay: 0.22, sustain: 0.05, release: 0.1 },
-  }).connect(vBaixo);
+  // Baixo: raiz, oitava e quinta em colcheias, no registro grave do piano.
   const passos = ["raiz", null, "oitava", null, "quinta", null, "oitava", "quinta"];
-  const notasBaixo = acordes.flatMap((c) => passos.map((p) => (p ? { n: c[p], v: p === "raiz" ? 0.95 : 0.7 } : null)));
-  const seqBaixo = new T.Sequence((t, x) => { if (x) baixo.triggerAttackRelease(x.n, "8n", t, x.v); }, notasBaixo, "8n");
+  const notasBaixo = acordes.flatMap((c) => passos.map((p) => (p ? { n: c[p], v: p === "raiz" ? 0.7 : 0.5 } : null)));
+  const seqBaixo = new T.Sequence((t, x) => { if (x && piano.baixo) piano.baixo.triggerAttackRelease(x.n, "8n", t, x.v); },
+    notasBaixo, "8n");
 
-  // Percussão leve: bumbo macio nos tempos 1 e 3 e chimbal em semicolcheias.
-  const bumbo = new T.MembraneSynth({
-    pitchDecay: 0.02, octaves: 2,
-    envelope: { attack: 0.001, decay: 0.18, sustain: 0, release: 0.08 },
-  }).connect(vPerc);
-  bumbo.volume.value = -4;
-  const seqBumbo = new T.Sequence((t, x) => { if (x) bumbo.triggerAttackRelease("G1", "16n", t, x.v); },
-    [{ v: 0.8 }, null, null, null, { v: 0.65 }, null, null, null], "8n");
-  const chimbal = new T.NoiseSynth({
-    noise: { type: "white" },
-    envelope: { attack: 0.001, decay: 0.035, sustain: 0 },
-  }).connect(new T.Filter(7500, "highpass").connect(vPerc));
-  chimbal.volume.value = -9;
-  const ritmo = [0.9, 0, 0.5, 0, 0.8, 0, 0.5, 0.6, 0.9, 0, 0.5, 0, 0.8, 0, 0.5, 0.7];
-  const seqPerc = new T.Sequence((t, v) => { if (v) chimbal.triggerAttackRelease("32n", t, v); }, ritmo, "16n");
-
-  // Arpejo macio, tom de marimba/kalimba: FM suave com modulação que morre rápido
-  // (o "toque" da madeira) e filtro que tira o brilho metálico; eco curto e discreto.
-  const arp = new T.FMSynth({
-    harmonicity: 2,
-    modulationIndex: 1.1,
-    oscillator: { type: "sine" },
-    envelope: { attack: 0.012, decay: 0.45, sustain: 0, release: 0.5 },
-    modulation: { type: "sine" },
-    modulationEnvelope: { attack: 0.005, decay: 0.12, sustain: 0, release: 0.2 },
+  // Acentos (rodadas finais): o acorde uma oitava acima, leve, nos tempos 2 e 4.
+  const acima = (ns) => ns.map((n) => new T.Frequency(n).transpose(12).toNote());
+  const notasAcento = acordes.flatMap((c) => {
+    const ac = { n: acima(c.pad) };
+    return [null, null, ac, null, null, null, ac, null];
   });
-  arp.volume.value = -7;
-  arp.chain(new T.Filter(2400, "lowpass"), new T.FeedbackDelay({ delayTime: "8n.", feedback: 0.2, wet: 0.2 }), vArp);
+  const seqAcento = new T.Sequence((t, x) => { if (x && piano.acento) piano.acento.triggerAttackRelease(x.n, "8n", t, 0.38); },
+    notasAcento, "8n");
+
+  // Melodia (arpejo) em piano, com um eco curto e discreto de sala.
   const ordem = [0, 2, 1, 3, 2, 1, 3, 2];
-  const notasArp = acordes.flatMap((c) => ordem.map((i) => ({ n: c.arp[i] })));
-  const seqArp = new T.Sequence((t, x) => arp.triggerAttackRelease(x.n, "16n", t), notasArp, "8n");
+  const notasArp = acordes.flatMap((c) => ordem.map((i, k) => ({ n: c.arp[i], v: k % 4 === 0 ? 0.62 : 0.48 })));
+  const seqArp = new T.Sequence((t, x) => { if (piano.arp) piano.arp.triggerAttackRelease(x.n, "8n", t, x.v); },
+    notasArp, "8n");
+
+  // Cria os Samplers a partir das amostras já carregadas (as mesmas para os quatro).
+  function ligarPiano(bufs) {
+    if (piano.pad) return;
+    const urls = Object.fromEntries(Object.keys(AMOSTRAS_PIANO).map((n) => [n, bufs.get(n)]));
+    const novo = (release, ...cadeia) => {
+      const s = new T.Sampler({ urls, release });
+      s.volume.value = GANHO_PIANO;
+      s.chain(...cadeia);
+      return s;
+    };
+    piano.pad = novo(2.2, new T.Filter(2200, "lowpass"), vPad);
+    piano.baixo = novo(0.5, vBaixo);
+    piano.acento = novo(0.8, new T.Filter(3500, "lowpass"), vAcento);
+    piano.arp = novo(0.9, new T.FeedbackDelay({ delayTime: "8n.", feedback: 0.2, wet: 0.16 }), vArp);
+  }
 
   // --- Vozes de efeitos ---
   const bip = new T.PolySynth(T.Synth, {
@@ -190,8 +209,9 @@ function criarGrafo() {
 
   return {
     T, limiter, duck, musica, sfx,
-    camadas: { pad: vPad, baixo: vBaixo, perc: vPerc, arp: vArp },
-    seqs: [seqPad, seqBaixo, seqBumbo, seqPerc, seqArp],
+    camadas: { pad: vPad, baixo: vBaixo, acento: vAcento, arp: vArp },
+    seqs: [seqPad, seqBaixo, seqAcento, seqArp],
+    ligarPiano,
     vozes: { bip, grave, quadrada, fanfarra, surdo, vento, filtroVento, tique },
   };
 }
@@ -282,12 +302,12 @@ function tocarCue(g, nome, alvos, t0) {
 // Música adaptativa
 // ---------------------------------------------------------------------------
 // Tensão sobe com energia, não com escuridão: mais camadas e andamento mais vivo.
-//   rodadas 1-3: pad + arpejo suave | 4-6: + baixo | 7-9: + percussão | 10: tudo mais forte
+//   rodadas 1-3: acordes + melodia suave | 4-6: + baixo | 7-9: + acentos | 10: tudo mais forte
 function niveisDaRodada(r) {
-  const n = { pad: -6, arp: -17, baixo: MUDO, perc: MUDO };
-  if (r >= 4) { n.arp = -12; n.baixo = -9; }
-  if (r >= 7) { n.pad = -7; n.arp = -10; n.baixo = -8; n.perc = -13; }
-  if (r >= 10) { n.arp = -8; n.baixo = -7; n.perc = -10; }
+  const n = { pad: -6, arp: -17, baixo: MUDO, acento: MUDO };
+  if (r >= 4) { n.arp = -13; n.baixo = -12; }
+  if (r >= 7) { n.pad = -7; n.arp = -11; n.baixo = -11; n.acento = -15; }
+  if (r >= 10) { n.arp = -9; n.baixo = -10; n.acento = -13; }
   return n;
 }
 const bpmDaRodada = (r) => (r >= 10 ? 114 : r >= 7 ? 108 : r >= 4 ? 102 : 96);
@@ -415,7 +435,7 @@ export function iniciarSom() {
   if (ligado) {
     document.addEventListener("pointerdown", desbloquear, true);
     document.addEventListener("keydown", desbloquear, true);
-    const cedo = () => carregarTone().catch(() => {});
+    const cedo = () => carregarTone().then(carregarPiano).catch(() => {});
     if ("requestIdleCallback" in window) window.requestIdleCallback(cedo, { timeout: 3000 });
     else setTimeout(cedo, 1500);
   }
@@ -427,6 +447,7 @@ export function iniciarSom() {
 // ---------------------------------------------------------------------------
 export async function medirCues() {
   const T = await carregarTone();
+  const bufs = await carregarPiano();
   const alvos = { eliminadas: [1, 2] };
   const nomes = ["A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "A14", "A16"];
   const medida = (buf) => {
@@ -449,6 +470,7 @@ export async function medirCues() {
   for (const r of [1, 5, 8, 10]) {
     const buf = await T.Offline(({ transport }) => {
       const g = criarGrafo();
+      g.ligarPiano(bufs);
       const n = niveisDaRodada(r);
       Object.entries(g.camadas).forEach(([k, vol]) => { vol.volume.value = n[k]; });
       g.musica.volume.value = -8;
