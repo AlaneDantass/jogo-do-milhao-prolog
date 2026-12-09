@@ -107,7 +107,7 @@ kbd {
   grid-template-columns: minmax(0, 1fr);
   row-gap: var(--esp-5);
 }
-.inicio-principal { isolation: isolate; display: grid; gap: var(--esp-5); justify-items: center; align-content: start; }
+.inicio-principal { isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--esp-5); justify-items: center; align-content: start; }
 .marquise {
   position: relative;
   display: grid; place-items: center;
@@ -120,7 +120,7 @@ kbd {
 }
 .marquise-estrela {                    /* atrás da placa: z-index negativo dentro de .inicio-principal */
   position: absolute; left: 50%; top: calc(50% + 50px);
-  width: 440px; height: 440px;
+  width: min(440px, 100%); aspect-ratio: 1;    /* nunca mais larga que a coluna: sem rolagem lateral no celular */
   transform: translate(-50%, -50%);
   z-index: -1;
   pointer-events: none;
@@ -281,7 +281,20 @@ kbd {
 }
 @media (max-width: 639px) {
   main { padding: var(--esp-3); }
-  .marquise-titulo { font-size: 3rem; }
+  /* Trilha: as 5 colunas cabem em ~313 px sem rolagem lateral (antes 528 px escondia "Regra conferida"). */
+  .tabela { font-size: 0.8125rem; }
+  .tabela th, .tabela td { padding: 3px var(--esp-1); }
+  .tabela thead th { font-size: 0.75rem; letter-spacing: 0; vertical-align: bottom; }
+  .marca-regra { white-space: normal; padding: 0 var(--esp-1); }
+  /* A tabela ainda é mais larga que a tela (6 colunas): sombra nas bordas mostra que dá para rolar. */
+  .tabela-rolagem {
+    background:
+      linear-gradient(to right, var(--cor-creme) 30%, transparent) left center / 28px 100% no-repeat local,
+      linear-gradient(to left, var(--cor-creme) 30%, transparent) right center / 28px 100% no-repeat local,
+      linear-gradient(to right, color-mix(in srgb, var(--cor-contorno) 35%, transparent), transparent) left center / 12px 100% no-repeat scroll,
+      linear-gradient(to left, color-mix(in srgb, var(--cor-contorno) 35%, transparent), transparent) right center / 12px 100% no-repeat scroll;
+  }
+  .marquise-titulo { font-size: clamp(2rem, 11vw, 3rem); }
   .fim-cartao h1, .fim-valor { font-size: 2rem; }
   .fim-cartao { padding: var(--esp-4); }
 }
@@ -658,13 +671,53 @@ main:has(> #tela-jogo:not([hidden])) { max-width: none; padding: 0; }
   .plateia { display: none; }
 }
 @media (max-width: 639px) {
-  .tela-jogo { padding: var(--esp-3) var(--esp-3) 220px; }
+  /* --mesa-alt = altura real da barra fixa (app.js mede e atualiza). 190px vale até a 1ª medida. */
+  html { --mesa-alt: 190px; scroll-padding-bottom: calc(var(--mesa-alt) + var(--esp-3)); }
+  .tela-jogo { padding: var(--esp-3) var(--esp-3) calc(var(--mesa-alt) + var(--esp-3)); }
   .palco-fundo { display: none; }              /* fundo noite chapado */
   .enunciado { font-size: 1.375rem; }
-  .alternativas { grid-template-columns: minmax(0, 1fr); }
+  .alternativas { grid-template-columns: minmax(0, 1fr); gap: var(--esp-2); }
+  .alternativa { min-height: 60px; font-size: 1.125rem; }   /* 4 alternativas cabem acima da barra em 390x844 */
+  /* Selos de resultado (Resposta correta, Sua resposta, Eliminada) em linha própria sob o texto:
+     antes espremiam o texto e quebravam palavras ("Conjun/cao"). Alinhados à coluna do texto. */
+  .alternativa { flex-wrap: wrap; row-gap: 2px; }
+  .alternativa.correta .alt-marca, .alternativa.errada .alt-marca, .alternativa .alt-selo {
+    flex: 0 0 100%; padding-left: calc(40px + var(--esp-3)); white-space: normal;
+  }
+  .alternativa .alt-selo { width: fit-content; flex-basis: auto; margin-left: calc(40px + var(--esp-3)); padding-left: var(--esp-2); }
+  /* Selo da escolhida: só o ponto (o texto "Escolhida" segue para leitores de tela); libera largura e evita "Bicondicion/al". */
+  .alternativa:has(input:checked) .alt-marca:empty::before { content: "●" / "Escolhida"; }
   .mesa { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; background: var(--cor-noite); }
-  .mesa-frente { margin: 0; border-top: var(--traco); border-radius: 0; padding: var(--esp-2) var(--esp-3); }
-  .ajuda-parar { margin-left: 0; align-items: flex-start; }
+  /* Barra compacta: Pular e Cartas lado a lado, Parar em linha própria (antes: 3 linhas, ~180 px, escondia o Confirmar). */
+  .mesa-frente {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
+    gap: var(--esp-2);
+    margin: 0; border-top: var(--traco); border-radius: 0; padding: var(--esp-2) var(--esp-3);
+  }
+  .mesa-frente .ajuda { align-items: stretch; min-width: 0; }
+  .mesa-frente .botao-ajuda { flex-wrap: wrap; gap: 0 var(--esp-2); padding: var(--esp-2); font-size: 0.9375rem; }
+  .ajuda-parar { grid-column: 1 / -1; margin-left: 0; }
+  .tela-jogo .motivo-acoes { grid-column: 1 / -1; margin: 0; font-size: 0.875rem; line-height: 1.25; }
+  /* Cabeçalho da escada: texto em até 2 linhas e botão sem quebra. */
+  .escada-compacta { gap: var(--esp-2); flex-wrap: wrap; }
+  .escada-compacta p { flex: 1 1 100%; min-width: 0; }          /* texto numa linha; estrelas e botão embaixo */
+  .escada-estrelas { margin-right: auto; }
+  .escada-compacta .botao-palco { margin-left: auto; }
+  .escada-compacta .botao-palco { flex: none; white-space: nowrap; padding-inline: var(--esp-3); }
+  #pular-contagem { display: none; }            /* as 3 estrelas já mostram os pulos; o aria-label do botão diz o número */
+  .escada-estrelas { gap: 2px; }
+  .escada-estrelas svg { width: 20px; height: 20px; }
+}
+
+/* Telas muito pequenas (iPhone SE antigo, 320x568): barra e cabeçalho mais enxutos. */
+@media (max-width: 359px) {
+  .escada-estrelas { display: none; }            /* as mesmas estrelas já estão no botão Pular */
+  .escada-compacta p { flex: 1 1 8rem; }         /* sem estrelas, o botão sobe para a linha do texto quando couber */
+  .mesa-frente { gap: var(--esp-1); padding: var(--esp-1) var(--esp-2); }
+  .mesa-frente .botao-palco { min-height: 44px; }
+  .mesa-frente .botao-ajuda { padding: var(--esp-1); font-size: 0.8125rem; }
+  .mesa-frente .botao-icone { width: 18px; height: 18px; }
+  .alternativa { padding-right: calc(var(--ponta) + var(--esp-1)); }
 }
 
 /* ---------- Alto contraste do Windows (guia §7.4, §9.5) ---------- */
