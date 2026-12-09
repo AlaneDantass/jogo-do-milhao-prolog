@@ -18,3 +18,18 @@ gsap.min.js
 Uso: so web/js/animacoes.js usa o GSAP. Se este arquivo faltar, o jogo
 funciona igual, sem movimento. Nenhum CDN: a pagina carrega este arquivo
 do servidor local.
+
+Tone.js
+  Biblioteca: Tone.js (Web Audio), arquivo build/Tone.js (minificado, UMD).
+  Versao:     15.1.22
+  Origem:     pacote oficial "tone" no registro npm
+              https://registry.npmjs.org/tone/-/tone-15.1.22.tgz
+  Baixado em: 2026-12-09
+  Integridade do pacote (.tgz), igual a publicada no npm:
+              sha512-TCScAGD4sLsama5DjvTUXlLDXSqPealhL64nsdV1hhr6frPWve0DeSo63AKnSJwgfg55fhvxj0iPPRwPN5o0ag==
+  SHA-256 de Tone.js:
+              e290952fa43d9a7a780182a83c6fccf44d79cb7ae2cba102ef1f2b9d98124e22
+  Licenca:    MIT. Texto em TONE-LICENSE.txt, nesta pasta.
+
+Uso: so web/js/som.js usa o Tone.js, carregado so se o som estiver ligado.
+Se o arquivo faltar, o jogo funciona igual, sem som.

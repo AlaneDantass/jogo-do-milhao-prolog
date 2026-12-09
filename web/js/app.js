@@ -7,10 +7,17 @@
 // =============================================================================
 import * as api from "./api.js";
 import { ligarTeclado } from "./teclado.js";
-import { iniciarAnimacoes, animar, podeAnimar, parar as pararAnimacao } from "./animacoes.js";
+import { iniciarAnimacoes, animar as animarGsap, podeAnimar, parar as pararAnimacao } from "./animacoes.js";
+import { cue, iniciarSom, musicaEmJogo, musicaParar } from "./som.js";
 
 const CHAVE_PARTIDA = "milhao.partida_id";
 const $ = (id) => document.getElementById(id);
+
+// Cada animação A1–A16 tem um cue de som no mesmo ponto (som.js). Sem alvo, nenhum dos dois age.
+const animar = (nome, alvos) => {
+  cue(nome, alvos);
+  return animarGsap(nome, alvos);
+};
 
 let atual = null;          // Estado mostrado na tela
 let pendente = null;       // Estado devolvido pelo responder (próxima tela)
@@ -80,6 +87,7 @@ const esquecerPartida = () => sessionStorage.removeItem(CHAVE_PARTIDA);
 
 // ---------- Início ----------
 function mostrarInicio(aviso) {
+  musicaParar();
   mostrarTela("inicio");
   $("inicio-aviso").hidden = !aviso;
   $("inicio-aviso-texto").textContent = aviso || "";
@@ -160,6 +168,7 @@ function desenharEstado(estado, opcoes) {
 //           anuncioAntes, anuncio, anim: "A2" | "A8" | "A9" | "A10", antigo }
 function desenharPergunta(e, opcoes = {}) {
   mostrarTela("jogo");
+  musicaEmJogo(e.rodada);
   const p = e.pergunta;
 
   // Faixa de risco: 3 grupos, sem pontos médios (guia §7.3).
@@ -557,6 +566,12 @@ function textoAlternativa(indice) {
   return alt ? alt.texto : "";
 }
 
+// Rola até o elemento depois do layout e do ResizeObserver da barra fixa (celular): o
+// scroll-padding-bottom do CSS já descontou a altura nova da barra, então não fica atrás dela.
+function revelar(elemento) {
+  requestAnimationFrame(() => requestAnimationFrame(() => elemento.scrollIntoView({ block: "nearest", behavior: "auto" })));
+}
+
 function mostrarConfirmacao(indice) {
   const texto = textoAlternativa(indice);
   const p = $("confirmacao-texto");
@@ -569,7 +584,10 @@ function mostrarConfirmacao(indice) {
   $("erro-jogo").hidden = true;
   modoAcoes = "confirmando";
   atualizarAcoes();
-  if (focarConfirmar) $("btn-confirmar").focus();
+  if (focarConfirmar) {
+    $("btn-confirmar").focus({ preventScroll: true });
+    revelar($("btn-confirmar"));
+  }
   anunciar(`Confirma a resposta ${indice}, ${texto}?`);
   animar("A3", document.querySelector(`.alternativa[data-indice="${indice}"]`));
 }
@@ -752,6 +770,7 @@ function continuar() {
 
 // ---------- Fim de jogo (guia §6.10) ----------
 function mostrarFim(e) {
+  musicaParar();
   mostrarTela("fim");
   const f = e.fim;
   const titulos = {
@@ -810,6 +829,7 @@ function textoPulos(linha) {
 }
 
 function desenharTrilha(t) {
+  musicaParar();
   mostrarTela("inspecao");
   $("inspecao-aba").textContent = t.origem === "partida" ? "Trilha da partida" : "Trilha nova";
   $("inspecao-origem").textContent = t.origem === "partida"
@@ -861,6 +881,15 @@ function desenharTrilha(t) {
 
 // ---------- Eventos ----------
 function ligarEventos() {
+  iniciarSom();
+  // Celular: a barra de ajudas fica fixa embaixo. Guarda a altura real em --mesa-alt para o
+  // padding da tela e o scroll-padding (foco/rolagem nunca param atrás da barra).
+  const mesa = document.querySelector(".mesa");
+  if (mesa && "ResizeObserver" in window) {
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--mesa-alt", `${Math.ceil(mesa.getBoundingClientRect().height)}px`);
+    }).observe(mesa);
+  }
   $("btn-jogar").addEventListener("click", jogar);
   $("btn-jogar-novo").addEventListener("click", jogar);
   $("btn-inspecionar").addEventListener("click", () => abrirInspecao(null));
