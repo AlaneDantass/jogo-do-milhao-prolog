@@ -277,7 +277,12 @@ test(r13_som_local) :-
     once(sub_string(Som, _, _, _, "export function cue")),
     requisicao(get, '/', sem_corpo, 200, _, Html),
     once(sub_string(Html, _, _, _, "id=\"btn-som\"")),
-    once(sub_string(Html, _, _, _, "id=\"btn-som-inicio\"")).
+    once(sub_string(Html, _, _, _, "id=\"btn-som-inicio\"")),
+    requisicao(get, '/audio/piano/A1.mp3', sem_corpo, 200, TipoMp3, _),
+    term_to_atom(TipoMp3, TipoAt),
+    once(sub_atom(TipoAt, _, _, _, 'audio/mpeg')),
+    requisicao(get, '/audio/piano/LEIA-ME.txt', sem_corpo, 200, _, Cred),
+    once(sub_string(Cred, _, _, _, "CC BY 3.0")).
 
 % R9 - UTF-8
 test(r9_utf8) :-

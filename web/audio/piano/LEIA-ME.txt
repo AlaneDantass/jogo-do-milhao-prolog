@@ -1,0 +1,15 @@
+Amostras de piano usadas pela trilha sonora (web/js/som.js).
+
+Instrumento: Salamander Grand Piano V3 (Yamaha C5)
+Autor:       Alexander Holm
+Licenca:     Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+             https://creativecommons.org/licenses/by/3.0/
+Origem:      https://github.com/sfzinstruments/SalamanderGrandPiano
+Arquivos:    13 notas (A1 a A5, de 3 em 3 semitons) em MP3, copiadas da
+             versao publicada para o Tone.js em
+             https://tonejs.github.io/audio/salamander/
+Baixadas em: 2026-12-09
+
+Uso: o Tone.Sampler toca estas notas e transpoe as que ficam entre elas.
+Se a pasta faltar, o jogo funciona igual, so com os efeitos (sem a trilha).
+Credito obrigatorio pela licenca: "Piano: Salamander Grand Piano, Alexander Holm, CC BY 3.0".
