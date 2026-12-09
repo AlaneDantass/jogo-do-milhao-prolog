@@ -3,7 +3,7 @@
 FROM swipl:11.0.0
 
 WORKDIR /app
-COPY banco_perguntas.pl benchmark.pl csp_solver.pl demo_solver.pl motor_jogo.pl main.pl ./
+COPY *.pl ./
 COPY minhas_perguntas ./minhas_perguntas
 COPY tests/fixture_banco_teste.pl ./tests/fixture_banco_teste.pl
 COPY web ./web
