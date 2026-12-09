@@ -268,6 +268,17 @@ test(r12_gsap_local) :-
     once(sub_atom(Tipo, 0, _, _, 'text/javascript')),
     once(sub_string(Texto, _, _, _, "GSAP 3.15.1")).
 
+% R13 - som: Tone.js e som.js servidos localmente; o botao de som esta no HTML
+test(r13_som_local) :-
+    requisicao(get, '/js/vendor/Tone.js', sem_corpo, 200, Tipo, Texto),
+    once(sub_atom(Tipo, 0, _, _, 'text/javascript')),
+    once(sub_string(Texto, _, _, _, "Tone.js")),
+    requisicao(get, '/js/som.js', sem_corpo, 200, _, Som),
+    once(sub_string(Som, _, _, _, "export function cue")),
+    requisicao(get, '/', sem_corpo, 200, _, Html),
+    once(sub_string(Html, _, _, _, "id=\"btn-som\"")),
+    once(sub_string(Html, _, _, _, "id=\"btn-som-inicio\"")).
+
 % R9 - UTF-8
 test(r9_utf8) :-
     requisicao(get, '/api/trilha?seed=9001', sem_corpo, 200, Tipo, Texto),
